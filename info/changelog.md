@@ -1,5 +1,9 @@
 Commit elboration worth noting.
 
+- added lattice operations including convolve, rref, and all major matrix operation, along with finding an element, and cutting a sublattice, along with setting and getting cell values.
+
+---
+
 - defined datatypes for quaternions, lattices, fluxons and voids in paradigm, and implemented a lattice builder
 - defined operations of datatypes in processor
 - implemented adaptive error display  	
