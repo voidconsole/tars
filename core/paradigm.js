@@ -1,3 +1,6 @@
+import punish from './punisher.js'
+import { state } from './registrar.js'
+
 // nouns
 class String {
 	constructor(string){
@@ -80,7 +83,7 @@ class Quaternion { // a quaternion OBJECT; NOT a quaternion handler.
 	// } // reconsider if binary operations should be methods of quaternions or external functions. 
 }
 
-class fluxon{ // TODO: go over whether quaternions should be stochastic 
+class Fluxon { // TODO: go over whether quaternions should be stochastic 
 	constructor(value, tolerance, stoche = null, seed = null){
 		this.value = value
 		this.tolerance = tolerance
@@ -94,39 +97,234 @@ class fluxon{ // TODO: go over whether quaternions should be stochastic
 		this.value += this.stoche(this.tolerance, this.seed)
 		this.tolerance = 0
 	}
-}	
+	display(){
+		return `${this.value} ~ ${this.tolerance}`
+	}
+}
 
 
 
 
-
-
+// TODO: allow lattice elements to be quaternions
 class Lattice { // access by ROW, then columns
-	constructor(source){ 
-		// TODO: instead of a 2d array, store in a single 1d array with mapped elements. [For numeric perhaps? maybe create a new class called numeric lattice? ]
-		this.input = source
+	// TODO: instead of a 2d array, store in a single 1d array with mapped elements. [For numeric perhaps? maybe create a new class called numeric lattice? ]
+	constructor(source, type = Number){
 		this.rows = source.length
 		this.columns = source[0].length
+		this.square = this.rows === this.columns
+		this.type = type
+		this.data = source.flat()
 	}
-	display(){
+
+	get(m, n){
+		if (m >= this.rows || n >= this.columns) punish(`Requested index out of lattice bounds\n Cannot access [${m}, ${n}] from a lattice of size ${this.rows}x${this.columns}`, "runtime", state.line, this.display())
+		return this.data[m * this.columns + n]
+	}
+
+	set(m, n, value){
+		if (m >= this.rows || n >= this.columns) punish(`Requested index out of lattice bounds\n Cannot access [${m}, ${n}] from a lattice of size ${this.rows}x${this.columns}`, "runtime", state.line, this.display())
+		this.data[m * this.columns + n] = value
+		if (this.type === Number && typeof value != "number") this.type = "mixed" // thus matrices can only contain real numbers, TODO: extend to quaternions later. 
+	}
+
+	display() {
 		let result = '| '
-		for (let i = 0; i < this.rows; i++){
-			for (let j = 0; j < this.columns; j++){
-				result += this.input[i][j].display() + ', '
-			}
+		for (let i = 0; i < this.rows; i++) {
+			for (let j = 0; j < this.columns; j++)
+				result += this.get(i, j) + ', '
 			result += ';\n  '
 		}
-		result += '|'
-		return result
+		return result + '|'
 	}
-}
+
+	trace(){
+		if (this.type !== Number) punish("The lattice must be purely numerical to compute the trace", "type", state.line, this.display())
+		if (!this.square) punish("The lattice must be square to compute the trace", "type", state.line, this.display())
+
+		let sum = 0
+		for (let i = 0; i < this.rows; i++)
+			sum += this.get(i, i)
+		return sum
+	}
+
+	det() {
+		return this.determinant()
+	}
+
+	determinant() {
+		if (this.type !== Number) punish("The lattice must be purely numerical to compute the determinant", "type", state.line, this.display())
+		if (!this.square) punish("The lattice must be square to compute the determinant", "type", state.line, this.display())
+
+		let A = this.data.slice() //non destructive copy
+		let n = this.rows, det = 1
+
+		for (let i = 0; i < n; i++) {
+			let p = i
+
+			for (let j = i + 1; j < n; j++)
+				if (Math.abs(A[j * n + i]) > Math.abs(A[p * n + i]))
+					p = j
+
+			if (Math.abs(A[p * n + i]) < 1e-12) return 0
+
+			if (p !== i) {
+				for (let j = 0; j < n; j++)
+					[A[i * n + j], A[p * n + j]] = [A[p * n + j], A[i * n + j]]
+				det *= -1
+			}
+
+			let pivot = A[i * n + i]
+			det *= pivot
+
+			for (let j = i + 1; j < n; j++) {
+				let factor = A[j * n + i] / pivot
+				for (let k = i + 1; k < n; k++)
+					A[j * n + k] -= factor * A[i * n + k]
+			}
+		}
+
+		return det
+	}
+
+	rref(){// perhaps suited for processor.js but here due to rank()
+		if (this.type !== Number) punish("The lattice must be purely numerical to be reduced", "type", state.line, this.display())
+
+		let A = this.data.slice()
+		let m = this.rows, n = this.columns
+		let pivot = 0
+
+		for (let j = 0; j < n && pivot < m; j++){
+			let p = pivot
+
+			for (let i = pivot + 1; i < m; i++)
+				if (Math.abs(A[i * n + j]) > Math.abs(A[p * n + j]))
+					p = i
+
+			if (Math.abs(A[p * n + j]) < 1e-12) continue
+
+			for (let k = 0; k < n; k++)
+				[A[pivot * n + k], A[p * n + k]] =
+					[A[p * n + k], A[pivot * n + k]]
+
+			let divisor = A[pivot * n + j]
+
+			for (let k = 0; k < n; k++)
+				A[pivot * n + k] /= divisor
+
+			for (let i = 0; i < m; i++){
+				if (i === pivot) continue
+
+				let factor = A[i * n + j]
+				for (let k = 0; k < n; k++)
+					A[i * n + k] -= factor * A[pivot * n + k]
+			}
+
+			pivot++
+		}
+
+		return new Lattice(
+			Array.from({ length: m }, (_, i) =>
+				A.slice(i * n, (i + 1) * n)
+			),
+			Number
+		)
+	}
+
+	rank(){
+		if (this.type !== Number) punish("The lattice must be purely numerical to have a rank", "type", state.line, this.display())
+
+		let R = this.rref()
+		let rank = 0
+
+		for (let i = 0; i < R.rows; i++)
+			if (R.data.slice(i * R.columns, (i + 1) * R.columns)
+				.some(x => Math.abs(x) > 1e-12))
+				rank++
+
+		return rank
+	}
+
+	inverse() {
+
+		if (this.type !== Number) punish("The lattice must be purely numerical to have an inverse", "type", state.line, this.display())
+		if (!this.square) punish("The lattice must be square to have an inverse", "type", state.line, this.display())
+
+		let n = this.rows
+		let A = Array.from({ length: n }, (_, i) => [
+			...this.data.slice(i * n, (i + 1) * n),
+			...Array.from({ length: n }, (_, j) => i === j ? 1 : 0)
+		])
+
+		for (let i = 0; i < n; i++) {
+			let p = i
+
+			for (let j = i + 1; j < n; j++)
+				if (Math.abs(A[j][i]) > Math.abs(A[p][i]))
+					p = j
+
+			if (Math.abs(A[p][i]) < 1e-12)
+				punish("Lattice is singular and cannot be inverted", "type", state.line, this.display())
+
+				[A[i], A[p]] = [A[p], A[i]]
+
+			let divisor = A[i][i]
+			for (let j = 0; j < 2 * n; j++)
+				A[i][j] /= divisor
+
+			for (let j = 0; j < n; j++) {
+				if (j === i) continue
+
+				let factor = A[j][i]
+				for (let k = 0; k < 2 * n; k++)
+					A[j][k] -= factor * A[i][k]
+			}
+		}
+
+		return new Lattice(A.map(row => row.slice(n)), Number)
+	}
 
 
-class Void { // akin to null or undefined, merged into one, much like None
-	constructor() {
-		this.value = null
+	adjoint(){ //perhaps in processor?
+		if (this.type !== Number)
+			punish("The lattice must be purely numerical to compute the adjoint", "type", state.line, this.display())
+		if (!this.square)
+			punish("The lattice must be square to compute the adjoint", "type", state.line, this.display())
+
+		const n = this.rows
+		if (n === 1) {
+			return new Lattice([[1]], Number)
+		}
+
+		const minorDet = (skipRow, skipCol) => {
+			const sub = []
+			for (let r = 0; r < n; r++) {
+				if (r === skipRow) continue
+				for (let c = 0; c < n; c++) {
+					if (c === skipCol) continue
+					sub.push(this.get(r, c))
+				}
+			}
+			const subLattice = new Lattice(
+				Array.from({ length: n - 1 }, (_, r) =>
+					sub.slice(r * (n - 1), (r + 1) * (n - 1))
+				),
+				Number
+			)
+			return subLattice.determinant()
+		}
+
+		//   transpose of the cofactor matrix: adj[j][i] = cofactor(i, j)
+		const adj = Array.from({ length: n }, () => Array(n).fill(0))
+		for (let i = 0; i < n; i++) {
+			for (let j = 0; j < n; j++) {
+				const sign = (i + j) % 2 === 0 ? 1 : -1
+				const cofactor = sign * minorDet(i, j)
+				adj[j][i] = cofactor === 0 ? 0 : cofactor // avoid -0
+			}
+		}
+
+		return new Lattice(adj, Number)
 	}
-	display() {
-		return 'void' // consider operations with other objects, like string or number
-	}
+	// hermitian(){} //once quaternions are supported
 }
+
