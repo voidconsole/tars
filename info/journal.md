@@ -1,3 +1,7 @@
+# creating an adaptive punisher
+nov 19, 2026
+i was annoyed by the punisher's error boxes getting destroyed into a visual mess had the text been too long or the terminal too small, or extra space left if it was too wide. so i decided to make the punisher much smarter, by accessing the terminal profiles, deno, node, or whichever, get the max width and compute the number of border dashes w.r.t to that, and also textwrapping based on the same. this was an instant win, i could get errors, which are clean and work everywhere. 
+
 # expanding lattice operations in paradigm and processes
 nov 15, 2026
 
