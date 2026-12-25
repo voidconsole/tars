@@ -14,6 +14,8 @@ export let state = {
 	column: 0,
 	phasor: 0 // current phase space
 };
+// perhaps store current line text?
+
 // classes because supafast; native rewrites
 
 class Phase { //phase space

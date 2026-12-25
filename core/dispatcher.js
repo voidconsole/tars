@@ -99,6 +99,12 @@ function dispatch(buffer, meta, line) {
 
 				// This ASSUMES starts with | and ends with |. TODO: make sure there are no edge cases
 				console.log("Lattice assignment detected");
+				handle.assignment(
+					left,
+					right,
+					"lattice",
+				);
+				return;
 			} // dw about unmatched brackets as its handled in the parser
 			else {
 				// it does not start with |, but contains |. TODO: 
@@ -148,7 +154,7 @@ function dispatch(buffer, meta, line) {
 				if (test === 43 || test === 45 || test === 42 || test === 47 || test === 37 || test === 94) { // + - * / % ^
 					return handle.assignment(
 						left.slice(0, -1).trim(),
-						right,
+						[test, right],
 						"compound",
 					);
 				}
@@ -209,18 +215,18 @@ function dispatch(buffer, meta, line) {
 		// if not valid expression, throw syntax error
 		// if valid name but not defined, throw reference error
 		try {
-			if (!handle.expressionHandler(buffer)) {
+			if (!handle.evaluate(buffer)) {
 				throw new Error("Invalid expression");
 			}
-			console.log(handle.expressionHandler(buffer))
+			console.log(handle.evaluate(buffer))
 		} catch (error) {
 			let lines = buffer.split("\n");
-			// punish(
-			// 	`Unrecognized syntax structure =[`,
-			// 	"syntax",
-			// 	line - lines.length + 1,
-			// 	lines
-			// );
+			punish(
+				`Unrecognized syntax structure =[`,
+				"syntax",
+				line - lines.length + 1,
+				lines
+			);
 		}
 	}
 }

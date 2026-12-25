@@ -10,3 +10,4 @@ Decisions I had to take which were not deductively logical but something I had t
 - when two stochastic variables are added, and if their stochastic engines are different, then order of precedence is (until convolutions replace them):
   if only one of them has a seed/stoche, that is picked.
   if both of them have a seed/stoche, the one on the left precedes over the one on the right.
+- order of operations is left to right, and not right to left, and decided not to make separate rules for quaternions and matrices over multiplication
