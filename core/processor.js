@@ -1,9 +1,6 @@
 import punish from './punisher.js'
 import { state } from './registrar.js'
 
-import punish from './punisher.js'
-import { state } from './registrar.js'
-
 // verbs; frameworks for handling operations on different paradigms
 class Ring {
 		power(A, n){ // assumes n is a natural number; TODO: handle real powers
@@ -216,3 +213,17 @@ class Module {
 	}
 }
 
+class Sigma {
+	and(A,B){
+		return new Kleen(A.weight + B.weight - A.weight*B.weight)
+	}
+	or(A,B){
+		return new Kleen(A.weight*B.weight)
+	}
+	not(A){
+		return new Kleen(1- A.weight)
+	}
+	xor(A,B){
+		return new Kleen(A.weight + B.weight - 2*A.weight*B.weight)
+	}
+}

@@ -87,7 +87,7 @@ class Fluxon { // TODO: go over whether quaternions should be stochastic
 	constructor(value, tolerance, stoche = null, seed = null){
 		this.value = value
 		this.tolerance = tolerance
-		this.stoche = stoche
+		this.stoche = stoche ? stoche : ([lower, upper], seed) => Math.random() * (upper - lower) + lower // check inclusivity, never returns upper
 		this.seed = seed ? seed : Math.random()
 	}
 	collapse(){ 
@@ -328,3 +328,47 @@ class Lattice { // access by ROW, then columns
 	// hermitian(){} //once quaternions are supported
 }
 
+
+
+class Kleen {
+	constructor(weight, stoche = null, seed = null){
+		this.weight = weight
+		if (weight < 0 || weight > 1) punish("Kleen's weight must be between 0 and 1", "type", state.line, `Kleen(${weight})`) // should be in resolver
+		this.stoche = stoche
+		this.seed = seed ? seed : Math.random()
+		this.stoche = stoche ? stoche : ([lower, upper], seed) => Math.random() * (upper - lower) + lower //never returns upper
+	}
+	collapse(){ 
+		if(this.weight === 1){
+			return true
+		}else if(this.weight === 0){
+			return false
+		}else{ // IMPORTANT: <= and not < therefore closed over [0,p), consider case when p=0, p=1
+			return (this.stoche([0,1], this.seed) < this.weight ? true : false)
+		} 
+	}
+	decohere(){ // destroy uncertainty
+		this.weight = (this.stoche([0,1], this.seed) < this.weight ? 1 : 0)
+	}
+	display(){
+		let face
+		switch (this.weight) {
+			case 1:
+				face = 'true'
+				break
+			case 0:
+				face = 'false'
+				break
+			case 0.5:
+				face = 'maybe'
+				break
+			default:
+				if(this.weight < 1 && this.weight > 0){
+					face = `maybe(${this.weight})`
+				} else{
+					throw new Error("THIS SHOULD HAVE NEVER HAPPENED:Invalid weight for Kleen value")
+				}
+		}
+		return face
+	}
+}
