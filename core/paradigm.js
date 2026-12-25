@@ -84,17 +84,24 @@ class Quaternion { // a quaternion OBJECT; NOT a quaternion handler.
 }
 
 class Fluxon { // TODO: go over whether quaternions should be stochastic 
-	constructor(value, tolerance, stoche = null, seed = null){
-		this.value = value
-		this.tolerance = tolerance
-		this.stoche = stoche ? stoche : ([lower, upper], seed) => Math.random() * (upper - lower) + lower // check inclusivity, never returns upper
-		this.seed = seed ? seed : Math.random()
-	}
+constructor(value, tolerance, stoche = null, seed = null) {
+    this.value = value;
+    if (!Number.isFinite(tolerance) || tolerance < 0) {
+        punish("Tolerance must be a non-negative real number","type", state.line,`${value} ~ ${tolerance}`);
+	return;
+    }
+    this.tolerance = tolerance;
+    this.stoche = stoche ?? (
+        ([lower, upper]) =>
+            Math.random() * (upper - lower) + lower
+    );
+    this.seed = seed ?? Math.random();
+}
 	collapse(){ 
-		return this.value + this.stoche(this.tolerance, this.seed)
+		return this.value + this.stoche([-this.tolerance, this.tolerance], this.seed)
 	}
 	decohere(){ // destroy stochasticity and lose superposition
-		this.value += this.stoche(this.tolerance, this.seed)
+		this.value += this.stoche([-this.tolerance, this.tolerance], this.seed)
 		this.tolerance = 0
 	}
 	display(){
@@ -370,5 +377,33 @@ class Kleen {
 				}
 		}
 		return face
+	}
+}
+
+class Timekeeper { // base unit: Hz
+	constructor(frequency=1, start=0, tick = 1){
+		this.time = start// current, w.r.t time since begin()
+		this.scalar = 1/frequency // scaling dt
+		this.state = "paused"
+		this.tick = tick//dt
+		this.interval = null 
+	}
+	begin(){
+		this.interval = setInterval(() => {
+			if (this.state === "running") {
+				this.time += this.tick
+			}
+		}, this.scalar * this.tick * 1000)
+	}
+	terminate(){
+		clearInterval(this.interval)
+		this.interval = null 
+		// do not discard time
+	}
+	pause(){
+		this.state = "paused"
+	}
+	resume(){
+		this.state = "running"
 	}
 }

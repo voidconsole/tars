@@ -1,4 +1,58 @@
+# defining operations on fluxons and timekeeper definition
+2 dec 2026, 04:21 PM
+
+i started working on the fluxion data type, and before writing any code i had to figure out how operations actually behave on it. for now, assuming just real numbers (perhaps i'll support quaternions as fluxons in v2), a fluxion is a function from R^2 to R^2; basically `F(A, C) = A + g(C)` / `(A, C) -> (R, R)`, pairing a central value with a tolerance. 
+as stupid first guesses `F(A, C) ± F(B, D) = F(A ± B, max(C, D))` , `F(A, C) * F(B, D) = F(AB, C + D)` and `F(A, C) / F(B, D) = F(A/B, C + D)` as to start brainstorming.
+
+addition and subtraction were simple enough to figure out. intuitively i thought you'd just pick the higher of the two tolerances (or use `max(C, D)`) (for i was thinking in terms of errors, a larger error clearly supersedes the smaller one), which turned out to be wrong; both tolerances add up; `(A + B) ± (C + D)` for addition and `(A - B) ± (C + D)` for subtraction (`max(A, D) - min(C, D)` was a random idea, obviously incorrect). i tried writing `A ± C` as a function and treating fluxons like complex numbers where the value is the real part and the tolerance is the imaginary part. that held together for addition, where combining components matches `(A + B) ± (C + D)` but uh subtraction slipped.
+
+multiplication and division broke both shortcuts immediately. first i thought maybe the product would just be the product of the values with the errors added up, which didn't survive testing. treating them like complex numbers blew up on multiplication too because imaginary cross-terms flip signs with `i^2 = -1`, giving a negative sign that is definitely not what happens to tolerances, and vector-style rules turned into a mess of ideas.
+
+so instead of guessing, i moved to closed intervals: `[A - C, A + C]` and `[B - D, B + D]`. for `5 ± 2` (`[3, 7]`) and `7 ± 3` (`[4, 10]`), addition gives `[7, 17]` (`12 ± 5`), subtraction gives `[-7, 3]` / `[-2 ± 5]` depending on order, and interval multiplication `[3, 7] * [4, 10]` gives `[12, 70]` (`41 ± 29`). on the scratch sheet i first wrote `AB + CD ± (AB - CD)` with a big `X` next to it because it failed sanity checks. pushing to larger numbers with no common factors; `[6, 14] * [17, 21]` -> `[102, 294]` -> `198 ± 96` (and the `16 ± 14` with `17 ± 21` notes where the exact endpoints are `[2, 30]` and `[-4, 38]`, so i need to re-run that case cleanly); led me to work backwards to:
+
+```text
+(A ± C) * (B ± D) = (AB + CD) ± (AD + CB)
+
+```
+
+that's only exact as a closed `center ± tol` rule on non-negative intervals where `(A - C)(B - D)` is the min and `(A + C)(B + D)` is the max (so the old `AB - CD` guess only looked plausible in special cases where `AD + CB` lined up with `AB - CD`, and sign flips break the shortcut).
+
+
+division is uglier because you're dividing by an interval and end up with four candidate ratios (assuming `0` isn't in `[B - D, B + D]`):
+
+```text
+(A + C) / (B - D)
+(A + C) / (B + D)
+(A - C) / (B - D)
+(A - C) / (B + D)
+
+```
+
+unlike multiplication where the positive corner often dominates, division doesn't have one fixed winner. under `A > C >= 0` and `B > D >= 0`, the bounding interval is `[(A - C)/(B + D), (A + C)/(B - D)]`, and averaging/half-differencing those endpoints gives:
+
+```text
+value     = (AB + CD) / (B^2 - D^2)
+tolerance = (AD + CB) / (B^2 - D^2)
+
+```
+
+comparing that to textbook physics error propagation makes it obvious why i didn't just copy it; standard `ΔZ / Z` approximations drop a term and lose one of the last pieces outside small perturbations.
+
+for the general case without `A > C` and `B > D`, trying complex numbers, geometric algebra, and cauchy's identities still couldn't lock down a single closed-form maximum because the ordering shifts with the inputs. in code, computing all valid candidates and taking the min/max is a bit of extra compute, sure, but it beats maintaining a tangled wall of sign branches that costs about the same in the end.
+
+this range idea worked perfectly for addition or subtraction, but for multiplication or division you need to modify it a little to find the minmax separately amidst the 4 combinations, and pick the true minimum and maximum therefore find the midpoint as value and the difference between midpoint and extreme as the tolerance. 
+
+another very very crucial thing is the distributions. the above things were derived assuming uniform distributions, but since they can be any of the probability distributions (gaussian, perlin, exponential, etc) we cannot simply add the distributions of the two. If both of the fluxons have non-uniform distributions, we need to create a combined distribution. for some, like gaussian + gaussian it is straightforward enough, because the resulting is also a gaussian which needs to be renormalized, however for other combinations need an explicit function operator engine, i'm guessing operating through analytic convolutions and then renormalizations. that said, i haven't yet developed the analytic side of the language, and i think its best suited to resolve this then, where the solution is simply using the already built function operators. thus for now, i set a simple precedence rule, where if there is no stoche present for either, then uniform is used and no problems arise. if one of them has a stoche then that stoche remains but rescale the endpoints over the new extremes after combination. and if both have non-uniform stoches, then left precedes the right one, extending over the new extremes. i'm aware this is very crude, but any hasty patchwork done without proper distribution convolutions and renormalizations would leave jarring and unpredictable behaviour at the boundaries and the discontinuities would not be preferred in any practical setting. therefore for all practical reasons, this crude precedence will be the combining algorithm, until the analytic part of the language is developed.
+
+i added this in the Ensemble class, for a set of microstates sounded an apt name. i also added gaurdrails for division by zero, had it been in the interval, and that tolerance can only be non-zero. 
+
+i also worked on the timekeeper, essentially an object which stores a increasing tick count once started, at a specified dt, using a setInterval() clock which ticks at a specified frequency. much like a stop watch which can also be sped up or slowed down and multiple can run in parallel, and the size of the second can be changed. i added a terminate which clears the interval, while a pause does not. it also holds the current state of the clock.  
+
+---
+
 # from {0,1} to [0,1] as Kleens extend booleans
+_Thu, Nov 25, 06:04 AM_
+
 for the booleans, (but it really is not that now, for its true, false and everything in between. i chose the word `kleen` honoring Cole Kleene's work)
 initially i thought of making a 3 value system, with true, false, and maybe(p) with weights p. but soon i figured that was redundant and all i need is a single value that holds the weight, and 1 is just true, 0 is false, and any number p in (0,1) is `maybe(p)` and so 0.5 is just `maybe` and thus those become external shorthands, internally it can just be a number.
 ![image.png](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/12/25/180-1798194039458-j8xf3s.png)
@@ -25,8 +79,8 @@ i created the Kleen class, defining the k function, in paradigm.js and the Sigma
 
 this choice also keeps p=0.5 perfectly unbiased, for `|[0,0.5)| = |[0.5, 1)|`
 
+
 ---
-_Thu, Nov 25, 06:04 AM_
 
 
 # creating an adaptive punisher

@@ -227,3 +227,114 @@ class Sigma {
 		return new Kleen(A.weight + B.weight - 2*A.weight*B.weight)
 	}
 }
+
+
+
+class Ensemble {
+    add(A, B) {
+        return new Fluxon(
+            A.value + B.value,
+            A.tolerance + B.tolerance,
+            A.stoche ?? B.stoche,
+            A.seed ?? B.seed
+        );
+    }
+
+    subtract(A, B) {
+        return new Fluxon(
+            A.value - B.value,
+            A.tolerance + B.tolerance,
+            A.stoche ?? B.stoche,
+            A.seed ?? B.seed
+        );
+    }
+
+    multiply(A, B) {
+        const a = A.value - A.tolerance;
+        const b = A.value + A.tolerance;
+        const c = B.value - B.tolerance;
+        const d = B.value + B.tolerance;
+
+        const products = [a * c, a * d, b * c, b * d];
+
+        const lower = Math.min(...products);
+        const upper = Math.max(...products);
+
+        return new Fluxon(
+            (lower + upper) / 2,
+            (upper - lower) / 2,
+            A.stoche ?? B.stoche,
+            A.seed ?? B.seed
+        );
+    }
+
+    divide(A, B) {
+        const a = A.value - A.tolerance;
+        const b = A.value + A.tolerance;
+        const c = B.value - B.tolerance;
+        const d = B.value + B.tolerance;
+
+        if (c <= 0 && d >= 0) {
+            punish(
+                "Cannot divide by a Fluxon whose interval contains zero",
+                "runtime",
+                state.line,
+                `${A.display()} / ${B.display()}`
+            );
+            return;
+        }
+
+        const quotients = [a / c, a / d, b / c, b / d];
+
+        const lower = Math.min(...quotients);
+        const upper = Math.max(...quotients);
+
+        return new Fluxon(
+            (lower + upper) / 2,
+            (upper - lower) / 2,
+            A.stoche ?? B.stoche,
+            A.seed ?? B.seed
+        );
+    }
+
+    power(A, n) {
+        if (!Number.isInteger(n)) {
+            punish(
+                "Exponent must be an integer",
+                "type",
+                state.line,
+                `${A.display()} ** ${n}`
+            );
+            return;
+        }
+
+        if (n === 0) {
+            return new Fluxon(1, 0);
+        }
+
+        if (n < 0) {
+            return this.divide(
+                new Fluxon(1, 0),
+                this.power(A, -n)
+            );
+        }
+
+        let result = new Fluxon(1, 0);
+        let base = A;
+
+        while (n > 0) {
+            if (n % 2 === 1) {
+                result = this.multiply(result, base);
+            }
+
+            n = Math.floor(n / 2);
+
+            if (n > 0) {
+                base = this.multiply(base, base);
+            }
+        }
+
+        return result;
+    } //consider garbage collection
+}
+
