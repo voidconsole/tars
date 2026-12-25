@@ -1,3 +1,121 @@
+# building the stochastic engines
+12 dec 2026, 12:01 PM
+
+the `stoche` slot on fluxons and kleens was still wired to `Math.random()`. that is enough to see something on screen but useless for simulation; cannot reproduce an experiment, cannot give each particle its own stream, and cannot swap distributions without rewriting the generator.
+
+so i split it in two: a source of random bits, and a layer that turns bits into distributions. two files, `core.js` and `stoches.js`, under `stochastic/`.
+
+first the bit source, i needed to make an RNG (extreme fun)
+
+a distribution does not care how the bits were made, only that there is a stream in a known interval. so the shared interface is `RNG`:
+
+```js
+const random = new PCG32('fluid-experiment')
+random.nextUint32()   // unsigned 32-bit integer
+random.next()         // float in [0, 1)
+random.nextClosed()   // float in [0, 1]
+random.normal()       // standard normal sample
+random.exponential()  // exponential sample
+```
+
+`RNG` is the base class. concrete generators implement `nextUint32()`; the base handles float conversion, bounded integers, box-muller normal, and exponential. the distribution layer then accepts any `RNG` without caring which algorithm is underneath.
+
+the float conversion is `(hi * 2^27 + lo) / 2^53` where `hi = nextUint32() >>> 5` and `lo = nextUint32() >>> 6`; two 32-bit calls give 53 bits of mantissa, all 53 bits of a double's significand. `nextClosed()` is just `nextUint32() / 0xffffffff`, one call. bounded integers use rejection sampling against `Math.floor(2^32 / span) * span` so there is no modulo bias; the `do { v = nextUint32() } while (v >= limit)` loop.
+
+box-muller: `first = 1 - next()`, `second = next()`, `radius = sqrt(-2 ln first)`, `angle = 2π second`, and both `radius cos angle` and `radius sin angle` are outputs. the second one is cached in `this.normalCache` so the next `normal()` call returns it without doing any work. `exponential()` is `-ln(1 - next()) / rate`, which is the inverse CDF.
+
+
+i wanted a few generators that are genuinely different, on speed and quality and i went with:
+
+### Mulberry32
+smallest. one 32-bit state word. per call: `state += 0x6d2b79f5`, then two multiply-xorshift rounds with masks `0x9e3779b9`-style constants baked in. default when i just want a tiny generator. state space is 2^32, a hard limit; no string seed grows it.
+
+### PCG32
+64-bit LCG state with an output permutation, 32-bit output. state update is `state = state * 6364136223846793005 + increment` mod 2^64, increment odd. output is XSH-RR: take the top bits, xor-shift them, then rotate by the top 5 bits of the previous state. the rotation comes from the state itself, which is what gives it the "permuted congruential" name. stream selector is the increment; sequence `54` is the default because that's the reference. seeding: one discarded output after setting the increment, then `state += seedValue`, then another discarded output. reference seed `42`, sequence `54`, gives `2707161783` first. `BigInt` for exact 64-bit arithmetic; clear, not necessarily fast.
+
+### Mersenne Twister / MT19937
+the established one. `Uint32Array(624)` of state, plus an index counter. twist runs when the index hits 624: for each word, combine with the next word's top bit, shift, xor with a constant `0x9908b0df` if the low bit was set, xor with the word 397 positions ahead. temper on output is four rounds of shifts and masks (`>>>11`, `<<7 & 0x9d2c5680`, `<<15 & 0xefc60000`, `>>>18`). period 2^19937 - 1. checked against the published seed `5489` sequence; first five values `3499211612, 581869302, 3890346734, 3586334585, 545404204`; and against the output after 10000 values, which exercises the twist boundary rather than just the first batch of 624.
+
+### xoroshiro128**
+two 64-bit state words. transition: `s0, s1 = s1 ^ s0`, then `s0` rotated left 24, xored with `s1`, xored with `s1 << 16`, and `s1` rotated left 37. output scrambler `**` is `rotl(s0 * 5, 7) * 9` mod 2^64; one multiply, one rotate, one multiply. state must not be all zero (the xoroshiro failure mode), so the seed is expanded through SplitMix64 into the two words, which guarantees non-zero. `BigInt` again, same reason.
+
+### Oblivion
+the custom chaotic one from may. `obfuscate(seed)` returns a **1024-bit** binary string, not 32; the loop inside runs 32 times, each appending 32 bits. so `parseInt(bits, 2)` on the whole thing is useless (float precision). the RNG buffers the string and serves 32-bit chunks: 32 `nextUint32()` calls amortize one `obfuscate()` call. the seed sets the starting offset into the sequence, so a fixed seed still reproduces and a random seed still diverges. registered as a selectable engine too.
+
+## the seed problem
+
+i first wanted a hash that never collides. impossible: infinitely many strings, finitely many outputs. no mixer gets around it.
+
+so two ideas, kept separate:
+- `hashSeed64()` compresses a seed value into a fixed-width integer. FNV-1a style; start at `0xcbf29ce484222325`, xor each byte in, multiply by `0x100000001b3` mod 2^64. strings go in as 16-bit code units low-byte-first, with a type tag byte (`0x53` for strings, `0x42` for booleans, `0x4e` for null) so `'0'` and `0` do not collide. non-integer numbers go through a `DataView` on the IEEE-754 bytes so the float bits hash directly rather than the decimal string. deterministic, but strings can collide.
+- `SeedSequence` makes a bounded sequence of distinct seeds. the no-collision guarantee lives here.
+
+```js
+const seeds = new SeedSequence('fluid-run-01', 10000, 32)
+const first = seeds.next()
+const second = seeds.next()
+```
+
+the guarantee is mathematical: add the index to a fixed master mod 2^w, then apply a bijective w-bit mixer. addition mod 2^w is a permutation. the mixer is SplitMix64's output permutation for 64-bit; add the golden-ratio constant, then two `(x ^ (x >> s)) * odd` rounds, then a final shift-xor; every step is invertible (odd multiply is invertible mod 2^64, xor-shift is invertible). for 32-bit it is `mix32`: add `0x9e3779b9`, then two multiply-xorshifts with constants `0x21f0aaad` and `0x735a2d97`. distinct indices give distinct outputs, as long as capacity ≤ 2^w.
+
+the boundary: the guarantee holds inside one `SeedSequence`. two master seeds can still hash to the same 64-bit key. and a 32-bit generator must take 32-bit seeds or the upper bits get thrown away; `Mulberry32` and `MersenneTwister` truncate `seedValue & 0xffffffffn`, so passing them a 64-bit seed from a 64-bit sequence silently collapses the guarantee.
+
+
+for turning the bits into distributions, or what i call stoches:
+
+all of them use one interval convention, `[lower, upper]`
+
+### uniform
+`lower + random.next() * (upper - lower)`. `closedUniform` uses `nextClosed()` so both endpoints are representable. still a finite 2^32 grid, not continuous.
+
+### gaussian
+box-muller in the shared generator gives standard normals, cached second value. `gaussian()` applies mean and std; defaults are interval centre and width/6 (roughly ±3σ). the bound is real: rejection sampling accepts only in-range values. that makes it a truncated normal, not a clamped ordinary gaussian; clamping would spike at the boundaries. trade-off: far-out means make acceptance unlikely, so there is an attempt limit of 10000 and a punish.
+
+### exponential
+inverse CDF of exponential conditioned on the interval. unconditioned it is `-ln(1-U)/λ`; conditioned on `[lower, upper]` the CDF over the interval is `(1 - e^{-λ(u-lower)}) / (1 - e^{-λ(upper-lower)})`, so `u = lower - ln(1 - U * (1 - e^{-λ(upper-lower)})) / λ`. the implementation writes the total mass as `-expm1(-scaledWidth)` where `scaledWidth = λ * (upper - lower)`, and the inverse as `-log1p(-U * mass) / λ`; both `expm1` and `log1p` are the numerically stable forms for small arguments, so narrow intervals do not lose precision.
+
+### poisson
+discrete. the interval is integers only. i first tried direct factorial probabilities; overflow. log-factorials; subtracting huge log values loses precision in tails. so adjacent ratios anchored at the mode: weight ratio to k+1 is λ/(k+1), to k-1 is k/λ. concretely, `logWeights[mode] = 0`, then walk up and down filling `logWeights[k] = logWeights[k±1] + ln λ - ln k` (or the inverse). exponentiate relative weights into a `Float64Array`, sum to `totalWeight`, draw `target = rng.next() * totalWeight`, linear scan the cumulative sum. mode stays at zero log-weight so the largest weight never gets huge, no catastrophic subtraction. the whole thing is O(interval width), with a 1,000,000 cap on width because direct sampling is the strategy.
+
+
+to use these engines, theres two ways: pass a seed (fresh generator per call, repeats) or pass an `RNG` instance (consumes state, for sequences).
+
+```js
+uniform([0, 10], 42)           // same every time
+const r = RNG.create('particle-17', 'pcg32')
+uniform([0, 10], r)            // advances r
+```
+
+Mulberry32 is the default when a plain seed arrives. pass an explicit PCG32 / MT19937 / xoroshiro / oblivion when the generator matters. `createRNG(seed, algorithm, ...params)` looks the constructor up in an engine table and instantiates; algorithm can also be a constructor directly if someone wants to pass a custom one.
+
+
+note to self:
+- none of these are cryptographically secure. simulation and reproducibility, not secrets.
+- `hashSeed64` is deterministic, not collision-free for arbitrary inputs. use `SeedSequence` for a bounded guarantee.
+- Mulberry32 and current MT19937 take 32-bit seeds; PCG32, xoroshiro128**, and oblivion take 64-bit.
+- PCG32, xoroshiro128**, and oblivion use `BigInt` in the hot path. benchmark before assuming it is fast.
+- gaussian is truncated by rejection, poisson is conditioned on the integer interval. those are the semantics.
+
+
+
+
+I moved the statistics engine i made from earlier to its analytic folder (albeit added more metrics), and wrote a quick benchmark against `Statistics` to sanity-check every engine. 
+
+what to expect for a uniform source on [0,1):
+
+- **mean** ≈ 0.5, **variance** ≈ 1/12 ≈ 0.0833, **stddev** ≈ 0.2887
+- **skew** ≈ 0, excess **kurt** ≈ -1.2
+- **mad** ≈ 0.25, **autocorr(1)** ≈ 0
+- **diff std** ≈ √(1/6) ≈ 0.4082, since Var(X - Y) = 2·Var(X) for independent X, Y
+- **chi²(10)** should sit around df = 9; p = 0.01 is 21.67, so anything comfortably under that is consistent with uniform
+
+with N = 100 000 the numbers should be tight enough to spot a real problem. a few points of drift on mean, or an autocorr in the 0.01 range, is noise. anything bigger is an attractor, a short cycle, or a bug in the mixer.
+
+oblivion is benchmarked at 10 000 instead of 100 000 — each `obfuscate()` call is 32 iterations of a 4-round hash, so the sample count comes down to keep the runtime reasonable. throughput will look much worse than the rest for the same reason, but that is the cost of the chaos, not a regression.
+
+throughput is there mostly to catch surprises. mulberry32 should be the fastest, bigint-based ones (pcg32, xoroshiro) noticeably slower per call, oblivion slowest. if the ordering ever inverts something in the hot path changed.
+
+
 # defining operations on fluxons and timekeeper definition
 2 dec 2026, 04:21 PM
 
