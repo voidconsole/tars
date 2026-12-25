@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Satwik Bhusanur
+// SPDX-License-Identifier: Apache-2.0
+
 import punish from "../core/punisher.js";
 import { invigilate } from "../core/invigilator.js";
 import { state } from "../core/registrar.js";
@@ -173,10 +176,9 @@ function shred(input) {
 
 		if (charCode === 60) {
 			const nextCode = i + 1 < trimmed.length ? trimmed.charCodeAt(i + 1) : 0;
-
-			const obviousComparison =
-				nextCode === 0 || nextCode === 61 || nextCode === 62 ||
-				nextCode === 32 || nextCode === 9 || nextCode === 10 || nextCode === 13;
+			// only <= (or stray < at end) is unambiguously a comparison.
+			// whitespace after < might still start a spread: < >, < x >, < 0.3: a, 0.7: b >
+			const obviousComparison = nextCode === 0 || nextCode === 61;
 
 			if (!obviousComparison) {
 				const endIndex = scanBalanced(i, "<", ">", false);

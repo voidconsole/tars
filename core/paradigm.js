@@ -1,5 +1,10 @@
+// Copyright (c) 2026 Satwik Bhusanur
+// SPDX-License-Identifier: Apache-2.0
+
+
 import punish from './punisher.js'
 import { state } from './registrar.js'
+import * as stoches from '../stochastic/stoches.js'
 
 // nouns
 class String {
@@ -88,13 +93,10 @@ constructor(value, tolerance, stoche = null, seed = null) {
     this.value = value;
     if (!Number.isFinite(tolerance) || tolerance < 0) {
         punish("Tolerance must be a non-negative real number","type", state.line,`${value} ~ ${tolerance}`);
-	return;
+        return;
     }
     this.tolerance = tolerance;
-    this.stoche = stoche ?? (
-        ([lower, upper]) =>
-            Math.random() * (upper - lower) + lower
-    );
+    this.stoche = stoche ?? stoches.uniform;
     this.seed = seed ?? Math.random();
 }
 	collapse(){ 
@@ -341,9 +343,8 @@ class Kleen {
 	constructor(weight, stoche = null, seed = null){
 		this.weight = weight
 		if (weight < 0 || weight > 1) punish("Kleen's weight must be between 0 and 1", "type", state.line, `Kleen(${weight})`) // should be in resolver
-		this.stoche = stoche
-		this.seed = seed ? seed : Math.random()
-		this.stoche = stoche ? stoche : ([lower, upper], seed) => Math.random() * (upper - lower) + lower //never returns upper
+		this.stoche = stoche ?? stoches.uniform
+		this.seed = seed ?? Math.random()
 	}
 	collapse(){ 
 		if(this.weight === 1){
@@ -407,3 +408,6 @@ class Timekeeper { // base unit: Hz
 		this.state = "running"
 	}
 }
+
+
+export { String, Quaternion, Fluxon, Lattice, Kleen, Timekeeper };

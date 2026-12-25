@@ -7,8 +7,8 @@
     "rational_compute": false,
     "preserve_comments": true,
     "stochastic_settings:": {
-	"engine" : "xoroshiro", 
-	"default_seed" : "Hello Universe",
+	"engine" : "xoroshiro128**", 
+	"default_seed" : "Hello Universe", // can be false, if false then a random seed is picked from Math.random() * Date.now() as seed
     }
   }
 }

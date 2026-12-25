@@ -10,7 +10,10 @@ import shred from "../resolvers/tokenizer.js";
 import punish from "./punisher.js";
 
 function stdout(log) {
-	console.log("|||||" + log + "|||||"); // TODO: format properly at production
+	console.log("\x1b[32m" + "━".repeat(50) + "\x1b[0m")
+	console.log(evaluate(log))
+	console.log("\x1b[32m" + "━".repeat(50) + "\x1b[0m")
+
 }
 
 function stdin(query) {
@@ -28,7 +31,7 @@ function evaluate(text) {
 	const tree = shred(text);
 	return expression(tree);
 }
-
+	
 function assignment(name, value, type = "simple") {
 	invigilate(name, "identifier");
 	switch (type) {
@@ -52,31 +55,29 @@ function assignment(name, value, type = "simple") {
 				currentPhase().get(name),
 			); break
 		}
-				case "compound": {
+		case "compound": {
 			let currentValue = currentPhase().get(name).value;
 			let operatorCode = value[0];
 			let rhs = value[1];
 
-			let resolved = expression(shred(rhs));
-
-			switch (operatorCode) {
-				case 43: currentValue += resolved; break; // +
-				case 45: currentValue -= resolved; break; // -
-				case 42: currentValue *= resolved; break; // *
-				case 47: currentValue /= resolved; break; // /
-				case 37: currentValue %= resolved; break; // %
-				case 94: currentValue = currentValue ** resolved; break; // ^
-				default:
-					punish(`Unknown compound operator`, "syntax", state.line, name);
-					return;
+			const opMap = { 43: "+", 45: "-", 42: "*", 47: "/", 37: "%", 94: "^" };
+			const opChar = opMap[operatorCode];
+			if (!opChar) {
+				punish(`Unknown compound operator`, "syntax", state.line, name);
+				return;
 			}
 
-			currentPhase().bind(name, currentValue, "compound");
+			const rhsTree = shred(rhs);
+			const combined = [currentValue, rhsTree, opChar];
+			const result = expression(combined);
+
+			currentPhase().bind(name, result, "compound");
 			console.log(
 				"Compound assignment parameters:",
 				name + " ===== ",
 				currentPhase().get(name),
-			); break
+			);
+			break;
 		
 		}
 		default: {

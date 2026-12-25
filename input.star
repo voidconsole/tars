@@ -9,6 +9,9 @@
 =] --- SECTION 1: BASIC VARIABLES & TYPES ---
 
 version: 2i + 3j + 7k =] Quaternions 
+spun : version * (1i + 1j)
+>>> spun
+>>> spun^4
 sensor_readings: 34 ~ 5
 is_active: maybe
 tags: ["compiler", "fuzzy-logic", ["sub-tag", 42]]
@@ -25,7 +28,7 @@ spatial_grid: |
     0.0, 1.0, 0.0;
     0.0, 0.0, 1.0;
 |
->>> spatial_grid == lattice.build(3, 3, (i, j) => (if i === j then 1.0 else 0.0)) =] returns true
+=] spatial_grid : lattice.build(3, 3, (i, j) => (if i === j then 1.0 else 0.0)) =] returns true
 >>> spatial_grid[-1, -1] =] returns 1.0
 
 =] Sheet: Column-oriented
@@ -46,8 +49,8 @@ log_data: |
 temp_reading: 25.5 ~ 0.5    =] helo world
 
 system_failure: maybe       =] 50% chance
-critical_risk: maybe ~ 0.8  =] 80% weight
-
+critical_risk: maybe(0.8)  =] 80% weight
+>>> critical_risk
 =] --- SECTION 4: FUNCTIONS & PIPELINES ---
 =] Functions as first-class values
 square: (n) {
@@ -59,8 +62,8 @@ clean: (val) {
 }
 =] erranous
 =] Pipeline execution
-raw_input: 10
-processed: raw_input -> square -> clean
+=] raw_input:  100 ~ 5
+=] =] =] processed: raw_input -> square -> clean
 
 =] --- SECTION 5: CONDITIONALS & FLUX CHECKING ---
 
@@ -106,9 +109,9 @@ count: 0
 count +: 10
 count *: 2
 count ^: 2
-
+>>> count
 >>> "Please enter system code: "
-=] user_input: <<< "The prompt acing as standard output"
+user_input: <<< "The prompt acing as standard output"
 
 final_output: "System Result: " + user_input
 >>> final_output

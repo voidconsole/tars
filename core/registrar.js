@@ -35,7 +35,7 @@ class Phase { //phase space
 		if(this.parent){
 			return this.parent.get(name);
 		}else{
-			punish(`Variable ${name} is not defined in the current scope.`, "reference", state.line, state.column);
+			punish(`Variable ${name} is not defined in the current scope`, "reference", state.line, [name]);
 		}
 	}
 

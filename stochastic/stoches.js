@@ -1,6 +1,6 @@
 import punish from '../core/punisher.js'
 import { state } from '../core/registrar.js'
-import { RNG, Mulberry32 } from './rngs.js'
+import { RNG, Mulberry32 } from './core.js'
 
 function readRange(range) {
 	if (!Array.isArray(range) || range.length !== 2)

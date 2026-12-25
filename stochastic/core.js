@@ -1,5 +1,5 @@
-import punish from './punisher.js'
-import { state } from './registrar.js'
+import punish from '../core/punisher.js'
+import { state } from '../core/registrar.js'
 
 const UINT32_RANGE = 0x100000000
 const UINT32_MASK = 0xffffffff
@@ -395,6 +395,13 @@ export class Oblivion extends RNG {
 	}
 }
 
+const RNG_ENGINES = {
+	mulberry32: Mulberry32,
+	mt19937: MersenneTwister,
+	pcg32: PCG32,
+	'xoroshiro128**': Xoroshiro128StarStar,
+	oblivion: Oblivion,
+}
 
 export function createRNG(seed, algorithm = 'mulberry32', ...parameters) {
 	const Engine = typeof algorithm === 'function' ? algorithm : RNG_ENGINES[algorithm]

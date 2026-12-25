@@ -1,5 +1,244 @@
+# resolving markov chains and fluxon comparisons
+dec 24 2026, 4: 16 AM
+
+so i went ahead and implemented the markov chain from the last log using detector, invigilator and expression
+
+detector.js was a stub. `if (size >= 1) return "mixed"`: literally
+useless. replaced with classify().
+
+the design is two-tier:
+	- classify (detector.js): soft check, shape only, runs per leaf
+	- invigilate (invigilator.js): full regex, runs once per leaf
+
+classify stays cheap because it gets called O(n) times during
+resolution. the outer shape is checked via charCodeAt:
+
+	c0 === 34 && cn === 34  -> string with double quotes
+	c0 === 39 && cn === 39  -> string with single quotes
+	c0 === 96 && cn === 96  -> string with backticks
+	c0 === 91 && cn === 93  -> array [...]
+	c0 === 123 && cn === 125 -> object {...}
+	c0 === 124 && cn === 124 -> lattice |...|
+
+these catch 90% of cases in O(1). regex only runs for the interior,
+and only when the shape check is inconclusive (numbers, identifiers,
+fluxons, quaternions).
+
+classifyValue() handles already-resolved values without imports. this
+matters: detector.js can't import paradigm.js because paradigm
+imports registrar which imports punisher which... it's a cycle. duck
+typing avoids it:
+
+	"weight" in value  -> kleen
+	"tolerance" in value -> fluxon
+	"a" in value && "i" in value && "j" in value && "k" in value -> quaternion
+	"rows" in value && "columns" in value -> lattice
+	"time" in value && "tick" in value -> timekeeper
+	"string" in value -> string
+
+so classify stays dependency-free. classify(already_resolved) works
+without touching paradigm.js.
+
+
+invigilate is called once per leaf with (token, type). what it does:
+	for each leaf type, run the full regex and punish if malformed.
+
+number: strip underscores, then hex / bin / oct / decimal-exponent.
+string: matching quotes + escape form. escapes must be \", \', \`, \\.
+kleen: true/false/maybe/maybe(p) with 0 <= p <= 1. parses p and
+	checks range.
+fluxon: value ~ tolerance shape, optional @ clauses.
+quaternion: a + bi + cj + dk, any subset allowed.
+lattice/array/object: outer delimiters only: interior structure is
+	checked when parsed.
+void: literal must be exactly "void".
+
+what invigilate does NOT do:
+	- validate assignment operator (: not =)
+	- validate compound operator recognition (^: +: -: *: /: %:)
+	- validate control flow (if / for / while)
+	- validate function call syntax
+	- check that fluxon ~= has the right comparison semantics
+
+those are dispatcher-side concerns, not leaf-level. invigilate sees
+one token at a time: it can't know what the OTHER operand is. so it
+can only check shape, not type compatibility. that's the job of
+conformable in expression.js.
+
+noted for later: invigilator is a leaf validator, not a full syntax
+checker. structural errors (missing :, wrong compound op) are
+caught by dispatcher/parser, not here.
+
+
+this was the main thing, resolvers/expression.js
+
+the chain maps onto erwin cleanly:
+	- erwin(tree) builds { ops: Map(addr -> op), leaves: Map(addr -> token), resolved: Map() }
+	- sort ops keys descending -> children (2A, 2A+1) always before parent A
+	- for each addr: fetch left = get(2A), right = get(2A+1), op = ops[addr]
+	- conformable(left, right, op)
+	- resolved.set(addr, operator(left, right, op))
+	- return resolved.get(1)
+
+no traversal during resolution: just map lookups. the sort IS the
+post-order walk. no padding needed for incomplete trees because the
+sort skips gaps automatically.
+
+three-phase per operand:
+	1. classify: soft check, cheap
+	2. invigilate: full regex, might punish
+	3. coerce: string -> paradigm object
+
+three phases, three functions. detection should be cheap, invigilation
+can be strict, coercion can be messy. keeping them separate means
+swapping one doesn't touch the others.
+
+conformable is the runtime type system. two operands, one op:
+	- AND/OR/XOR -> both must be kleen
+	- kleen in arithmetic -> type error 
+	- comparison -> same type or fluxon↔number
+	- arithmetic -> same type or number coerces in
+	- '+' with string -> string concat
+
+why two values? because invigilate only sees one operand at a time.
+conformable is the only place where A AND B are both on the table.
+that's where you can catch "kleen + kleen is a type error": which is
+a REAL type error, not just a malformed token.
+
+coerce bridges string -> object. tokenizer produces strings; verb
+classes want objects. number prefixes (0x 0b 0o), string unwrapping,
+kleen weight extraction, fluxon value~tol extraction, quaternion term
+parsing. identifier looks up in currentPhase().get(token).
+
+
+amidst allat i had totally forgotten about fluxon comparisons. 
+when making the syntax i thought this would just return a true or false had values been within their tolerances, but having kleens now, i could turn this into much powerful. a ~= would return a kleen whose weight is equal to the ratio between the intersection and the union of their ranges, because if you consider the probability of  the condition being true over all values of both kleens, this would be the answer.
+`weight = |intersection of ranges| / |union of ranges|`
+
+which is correct for `=` and `~=`: the "satisfying region" is where
+the two ranges overlap. size of overlap divided by size of union is
+the "how much do the ranges coincide" ratio. for [25,35] vs [28,32]:
+intersection is [28,32] size 4, union is [25,35] size 10, weight 0.4.
+[also i might as well remove ~= because its implicitly implied when using =]
+
+the formula has to be: find the region where the specific condition
+holds, find its size, divide by total union size. that's the "% of
+all possible (a, b) values where the comparison is true": which is
+the probability that a ⊗ b holds when a and b are both sampled from
+their respective ranges.
+
+for '!=' the satisfying region is "a != b". complement of '='. weight
+= 1 - overlap. (union=0 edge case: two identical points -> equal, not
+unequal -> weight 0.)
+
+for '<', '<=', '>', '>=' the satisfying region is 2D: pairs (a, b)
+in A_range x B_range where a ⊗ b holds. this is a PROBABILITY over
+the product space:
+
+	`P(a < b) = ∫∫_{a < b} pdfA(a) · pdfB(b) da db`
+
+for uniform distributions this has a closed form. working it out:
+```
+	a ~ U[al, ah], b ~ U[bl, bh]
+	P(a < b) = ∫_{bl}^{bh} [fraction of a's < this b] db / (bh - bl)
+	         = ∫_{bl}^{bh} clamp((b - al)/(ah - al), 0, 1) db / (bh - bl)
+```
+
+the integrand is piecewise:
+```
+	0 when b <= al
+	(b - al)/(ah - al) when al < b < ah
+	1 when b >= ah
+```
+
+integrating piecewise:
+```
+	linear strip b ∈ [max(bl, al), min(bh, ah)]:
+		∫ (b - al)/(ah - al) db = [(b - al)²/(2·(ah - al))]
+		at pHi minus at pLo
+		= ((pHi - al)² - (pLo - al)²) / (2·(ah - al))
+	full strip b ∈ [max(bl, ah), bh]:
+		∫ 1 db = bh - max(bl, ah)
+	zero strip: contributes 0
+
+divide total by (bh - bl). that's P(a < b).
+```
+for '<=': P(a <= b) = 1 - P(a > b). equality is measure 0 for
+continuous, so P(a <= b) = P(a < b). but need to be careful: I
+implemented as 1 - P(b < a), which by symmetry equals P(a <= b).
+
+for '>': P(a > b) = P(b < a) = probLess(bl, bh, al, ah). symmetry.
+for '>=': P(a >= b) = 1 - P(a < b).
+
+point operands: if tolerance is 0, al = ah = a0, bl = bh = b0. then
+P(a < b) = [a0 < b0]: just a boolean. width is 0, so the continuous
+formulas break down (division by 0). need separate handling. strict
+vs non-strict matters for points: a0 < b0 vs a0 <= b0 can differ.
+
+mixed point/range: only one width is 0. the probLess helper handles
+this: if w1 = 0 (first is a point), then the answer is "fraction of
+b's above a0" = max(0, bh - max(bl, a0)) / (bh - bl). if w2 = 0
+(second is a point), then answer is "fraction of a's below b0" =
+(b0 - al) / (ah - al) clamped. handled in the helper.
+
+i sanity checked a few random fluxons and it held.
+
+
+a concern: '<' and '<=' give the same weight for continuous
+ranges (since P(a == b) = 0). is that right? yes: per spec, "how
+much % is that comparison true": for continuous ranges the region
+"a = b" has measure 0, so a <= b is essentially a < b. they only
+differ when one or both operands are points.
+
+
+with that sorted now i can finally hook the actual stoches into fluxons and kleens,
+
+i changed the default math.random to stoche.uniform for reproducibility 
+and modified that coerce fluxon now parses @ clauses. token regex changed from
+   `/value ~ tolerance/` to `/value ~ tolerance (rest)/`. rest is
+   split by `@`. each clause is either:
+   	- a distribution name: uniform / closedUniform / gaussian /
+   	  exponential / poisson -> sets stoche
+   	- a seed literal: "string", number, 42n, true/false, void
+   	  -> sets seed
+
+note: stoches functions have signature (range, seed, ...params)
+with default params. Fluxon's stoche has signature (range, seed).
+extra params are optional -> direct reference works
+
+parseSeed() handles: quoted strings (strip quotes), true/false
+(bool), void (-> null), 42n (-> BigInt), numbers via Number(), and
+falls back to string.
+
+few bug fixes:
+number comparisons returned JS booleans. `A === B` returns `true`
+or `false`: classified as "kleen" via classifyValue (typeof boolean)
+but the object isn't a Kleen (no .weight, no .collapse()). downstream
+could break: `(1 == 2) AND true` would try `kleen.and(true, ...)`
+where true is not a Kleen. fix: return `new paradigm.Kleen(A === B
+? 1 : 0)` for all six comparison ops.
+
+then Ring.power(n=0) returned A, not identity. `for (let i = 1; i < 0;
+i++)` doesn't loop -> result = A. fix: `if (n === 0) return new
+Quaternion(1, 0, 0, 0)`. also added n < 0 handling: `power(A.inverse(),
+-n)` since inverse of A^|n| = (A^-1)^|n|.
+
+and in coerce fluxon dropped @ distribution and @ seed. regex only
+matched `value ~ tolerance`, throwing away the `@ gaussian` part
+silently. fix: extended regex, split on @, parse each clause.
+
+kleen comparisons are computed based on their weights. 
+
+
+also, i took care of the spread operator in invigilator and detector, and <> ignores spaces inside (which makes it sort of harder to implement, in the obviousComparison).  
+
+i also made the StandardOutput return proper values.
+i ran the test code and it was for like the first time since its development, it felt anything like an actual programming language. completely surreal. the moment when i just defined numbers as quaternions and just casually operate on them is just soooo satisfying to watch. 
+
+---
+
 # tokenizer, shredder and erwin schrodinger
-dec 20 2026, 02:58 AM
+dec 19 2026, 02:58 AM
 
 so at this point i needed a tokenizer, to separate expressions into tokens and identify them so that i can further process them. 
 
@@ -43,7 +282,6 @@ further built the markov chain for resolving an expression and generalized.
 _Fri, Dec 20, 02:58 AM_
 
 ---
-
 
 # building the stochastic engines
 12 dec 2026, 12:01 PM
@@ -158,7 +396,7 @@ what to expect for a uniform source on [0,1):
 
 with N = 100 000 the numbers should be tight enough to spot a real problem. a few points of drift on mean, or an autocorr in the 0.01 range, is noise. anything bigger is an attractor, a short cycle, or a bug in the mixer.
 
-oblivion is benchmarked at 10 000 instead of 100 000 — each `obfuscate()` call is 32 iterations of a 4-round hash, so the sample count comes down to keep the runtime reasonable. throughput will look much worse than the rest for the same reason, but that is the cost of the chaos, not a regression.
+oblivion is benchmarked at 10 000 instead of 100 000: each `obfuscate()` call is 32 iterations of a 4-round hash, so the sample count comes down to keep the runtime reasonable. throughput will look much worse than the rest for the same reason, but that is the cost of the chaos, not a regression.
 
 throughput is there mostly to catch surprises. mulberry32 should be the fastest, bigint-based ones (pcg32, xoroshiro) noticeably slower per call, oblivion slowest. if the ordering ever inverts something in the hot path changed.
 

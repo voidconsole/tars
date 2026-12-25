@@ -1,9 +1,15 @@
+// Copyright (c) 2026 Satwik Bhusanur
+// SPDX-License-Identifier: Apache-2.0
+
 import punish from './punisher.js'
 import { state } from './registrar.js'
+import { Quaternion, Lattice, Kleen, Fluxon } from './paradigm.js'
 
 // verbs; frameworks for handling operations on different paradigms
 class Ring {
 		power(A, n){ // assumes n is a natural number; TODO: handle real powers
+			if (n === 0) return new Quaternion(1, 0, 0, 0);
+			if (n < 0) return this.power(A.inverse(), -n);
 			let result = A;
 			for (let i = 1; i < n; i++){
 				result = this.multiply(result, A);
@@ -28,7 +34,7 @@ class Ring {
 		return A.a * B.a + A.i * B.i + A.j * B.j + A.k * B.k;
 	}
 	divide(A, B){
-		this.multiply(A, B.inverse());
+		return this.multiply(A, B.inverse());
 	}
 }
 
@@ -336,5 +342,73 @@ class Ensemble {
 
         return result;
     } //consider garbage collection
+
+    // per-op comparison: each comparison has a different "satisfying region"
+    //   = and ~=  : where ranges overlap → |intersection| / |union|
+    //   !=        : complement of overlap
+    //   < <= > >= : P(a op b) over the product space of both uniform ranges
+    compare(A, B, op) {
+        const al = A.value - A.tolerance;
+        const ah = A.value + A.tolerance;
+        const bl = B.value - B.tolerance;
+        const bh = B.value + B.tolerance;
+
+        const lo = Math.max(al, bl);
+        const hi = Math.min(ah, bh);
+        const intersection = Math.max(0, hi - lo);
+        const union = Math.max(ah, bh) - Math.min(al, bl);
+        const overlap = union === 0 ? 1 : intersection / union;
+
+        if (op === "=" || op === "~=") return new Kleen(overlap);
+        if (op === "!=") return new Kleen(union === 0 ? 0 : 1 - overlap);
+
+        // P(a < b) for a ~ U[l1, h1], b ~ U[l2, h2]
+        // = ∫_{l2}^{h2} clamp((y - l1)/(h1 - l1), 0, 1) dy / (h2 - l2)
+        const probLess = (l1, h1, l2, h2) => {
+            const w1 = h1 - l1;
+            const w2 = h2 - l2;
+            if (w1 === 0 && w2 === 0) return l1 < l2 ? 1 : 0;
+            if (w1 === 0) {
+                if (l1 >= h2) return 0;
+                return Math.max(0, h2 - Math.max(l2, l1)) / w2;
+            }
+            if (w2 === 0) {
+                if (h1 <= l2) return 1;
+                if (l1 >= l2) return 0;
+                return (l2 - l1) / w1;
+            }
+            let integral = 0;
+            const pLo = Math.max(l2, l1);
+            const pHi = Math.min(h2, h1);
+            if (pHi > pLo) integral += ((pHi - l1) ** 2 - (pLo - l1) ** 2) / (2 * w1);
+            const fStart = Math.max(l2, h1);
+            if (h2 > fStart) integral += (h2 - fStart);
+            return integral / w2;
+        };
+
+        // both operands are points — strict vs non-strict matters
+        if (al === ah && bl === bh) {
+            switch (op) {
+                case "<":  return new Kleen(al <  bl ? 1 : 0);
+                case "<=": return new Kleen(al <= bl ? 1 : 0);
+                case ">":  return new Kleen(al >  bl ? 1 : 0);
+                case ">=": return new Kleen(al >= bl ? 1 : 0);
+            }
+        }
+
+        // continuous ranges — < and <= coincide (P(a==b)=0), same for > and >=
+        const lt = probLess(al, ah, bl, bh);
+        const gt = probLess(bl, bh, al, ah);
+        switch (op) {
+            case "<":  return new Kleen(lt);
+            case "<=": return new Kleen(1 - gt);
+            case ">":  return new Kleen(gt);
+            case ">=": return new Kleen(1 - lt);
+        }
+
+        return new Kleen(0);
+    }
 }
 
+
+export { Ring, Module, Ensemble, Sigma }
