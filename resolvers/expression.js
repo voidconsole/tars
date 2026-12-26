@@ -9,7 +9,6 @@ import * as stoches from "../stochastic/stoches.js";
 import punish from "../core/punisher.js";
 import { state, currentPhase } from "../core/registrar.js";
 import shred, { erwin } from "./tokenizer.js";
-import * as stoches from "../stochastic/stoches.js";
 
 const verbs = {
 	quaternion: new processor.Ring(),
@@ -79,6 +78,62 @@ function parseSeed(text) {
 	return text;
 }
 
+
+function resolveExpr(text) {
+	return handle(shred(text));
+}
+
+function splitTop(text, sep) {
+	const out = [];
+	let depth = 0, quote = null, start = 0;
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i], code = text.charCodeAt(i);
+		if (quote) {
+			if (code === 92 && i + 1 < text.length) { i++; continue; }
+			if (c === quote) quote = null;
+			continue;
+		}
+		if (c === '"' || c === "'" || c === "`") { quote = c; continue; }
+		if (c === '[' || c === '{' || c === '(') depth++;
+		else if (c === ']' || c === '}' || c === ')') depth--;
+		else if (depth === 0 && c === sep) {
+			out.push(text.slice(start, i));
+			start = i + 1;
+		}
+	}
+	out.push(text.slice(start));
+	return out;
+}
+
+function firstTopColon(text) {
+	let depth = 0, quote = null;
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i], code = text.charCodeAt(i);
+		if (quote) {
+			if (code === 92 && i + 1 < text.length) { i++; continue; }
+			if (c === quote) quote = null;
+			continue;
+		}
+		if (c === '"' || c === "'" || c === "`") { quote = c; continue; }
+		if (c === '[' || c === '{' || c === '(') depth++;
+		else if (c === ']' || c === '}' || c === ')') depth--;
+		else if (depth === 0 && c === ':') return i;
+	}
+	return -1;
+}
+
+function parseRangeArg(arg, token) {
+	const t = arg.trim();
+	if (!t.startsWith('[') || !t.endsWith(']'))
+		return punishAt("Stoche range must be [lower, upper]", "type", token);
+	const inner = t.slice(1, -1).trim();
+	if (inner === "") return [0, 1];
+	const parts = splitTop(inner, ',').map(s => resolveExpr(s.trim()));
+	if (parts.length !== 2)
+		return punishAt("Range must have exactly two bounds", "type", token);
+	return [Number(parts[0]), Number(parts[1])];
+}
+
 // string token -> paradigm object. already-resolved passes through
 function coerce(token, type) {
 	if (typeof token !== "string") return token;
@@ -127,22 +182,43 @@ function coerce(token, type) {
 		case "spread": {
 			const interior = token.slice(1, -1).trim();
 
+			// weighted discrete: < w: v, w2: v2 >
 			if (/^\s*[\d.]+\s*:/.test(interior)) {
-				return punishAt("Weighted spread not yet implemented", "runtime", token);
+				const entries = [];
+				const parts = splitTop(interior, ',');
+				for (const part of parts) {
+					const idx = firstTopColon(part);
+					if (idx < 0) return punishAt("Weighted spread must be 'weight: value'", "syntax", token);
+					const w = Number(resolveExpr(part.slice(0, idx).trim()));
+					const v = resolveExpr(part.slice(idx + 1).trim());
+					entries.push({ weight: w, value: v });
+				}
+				return new paradigm.Spread("weighted", { entries }).collapse();
 			}
 
-			const stocheMatch = interior.match(/^(uniform|closedUniform|gaussian|exponential|poisson)\b(.*)$/);
+			// stoche call: <uniform>, <uniform([0, 5])>, <gaussian([0, 10], 5, 1)>
+			const stocheMatch = interior.match(/^(uniform|closedUniform|gaussian|exponential|poisson)\b(.*)$/s);
 			if (stocheMatch) {
 				const name = stocheMatch[1];
-				return distributions[name]([0, 1], undefined);
+				const rest = stocheMatch[2].trim();
+				let range = [0, 1];
+				let params = [];
+				if (rest !== "") {
+					if (!rest.startsWith("(") || !rest.endsWith(")"))
+						return punishAt("Stoche call must be name(...) or name alone", "syntax", token);
+					const inner = rest.slice(1, -1).trim();
+					if (inner !== "") {
+						const args = splitTop(inner, ',').map(s => s.trim());
+						range = parseRangeArg(args[0], token);
+						for (let i = 1; i < args.length; i++) params.push(resolveExpr(args[i]));
+					}
+				}
+				return new paradigm.Spread("stoche", { name, range, params }).collapse();
 			}
 
-			const tree = shred(interior);
-			const value = handle(tree);
-			const valueType = classify(value);
-			if (valueType === "kleen") return value.collapse();
-			if (valueType === "fluxon") return value.collapse();
-			return punishAt(`Spread interior must resolve to Kleen or Fluxon, got ${valueType}`, "type", token);
+			// expression: resolve interior → Kleen or Fluxon → collapse
+			const value = resolveExpr(interior);
+			return new paradigm.Spread("expression", { value, text: token }).collapse();
 		}
 		case "quaternion": {
 			let a = 0, i = 0, j = 0, k = 0;

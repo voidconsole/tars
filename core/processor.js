@@ -4,6 +4,7 @@
 import punish from './punisher.js'
 import { state } from './registrar.js'
 import { Quaternion, Lattice, Kleen, Fluxon } from './paradigm.js'
+import { mergeStochasticProperties } from '../stochastic/core.js'
 
 // verbs; frameworks for handling operations on different paradigms
 class Ring {
@@ -221,10 +222,10 @@ class Module {
 
 class Sigma {
 	and(A,B){
-		return new Kleen(A.weight + B.weight - A.weight*B.weight)
+		return new Kleen(A.weight*B.weight)
 	}
 	or(A,B){
-		return new Kleen(A.weight*B.weight)
+		return new Kleen(A.weight + B.weight - A.weight*B.weight)
 	}
 	not(A){
 		return new Kleen(1- A.weight)
@@ -237,21 +238,27 @@ class Sigma {
 
 
 class Ensemble {
+	_stochastic(A, B) {
+		return mergeStochasticProperties(A, B)
+	}
+
     add(A, B) {
+		const stochastic = this._stochastic(A, B)
         return new Fluxon(
             A.value + B.value,
             A.tolerance + B.tolerance,
-            A.stoche ?? B.stoche,
-            A.seed ?? B.seed
+			stochastic.stoche,
+			stochastic.seed
         );
     }
 
     subtract(A, B) {
+		const stochastic = this._stochastic(A, B)
         return new Fluxon(
             A.value - B.value,
             A.tolerance + B.tolerance,
-            A.stoche ?? B.stoche,
-            A.seed ?? B.seed
+			stochastic.stoche,
+			stochastic.seed
         );
     }
 
@@ -266,11 +273,12 @@ class Ensemble {
         const lower = Math.min(...products);
         const upper = Math.max(...products);
 
+		const stochastic = this._stochastic(A, B)
         return new Fluxon(
             (lower + upper) / 2,
             (upper - lower) / 2,
-            A.stoche ?? B.stoche,
-            A.seed ?? B.seed
+			stochastic.stoche,
+			stochastic.seed
         );
     }
 
@@ -295,11 +303,12 @@ class Ensemble {
         const lower = Math.min(...quotients);
         const upper = Math.max(...quotients);
 
+		const stochastic = this._stochastic(A, B)
         return new Fluxon(
             (lower + upper) / 2,
             (upper - lower) / 2,
-            A.stoche ?? B.stoche,
-            A.seed ?? B.seed
+			stochastic.stoche,
+			stochastic.seed
         );
     }
 
@@ -343,10 +352,6 @@ class Ensemble {
         return result;
     } //consider garbage collection
 
-    // per-op comparison: each comparison has a different "satisfying region"
-    //   = and ~=  : where ranges overlap → |intersection| / |union|
-    //   !=        : complement of overlap
-    //   < <= > >= : P(a op b) over the product space of both uniform ranges
     compare(A, B, op) {
         const al = A.value - A.tolerance;
         const ah = A.value + A.tolerance;
@@ -386,7 +391,7 @@ class Ensemble {
             return integral / w2;
         };
 
-        // both operands are points — strict vs non-strict matters
+        // both operands are points;strict vs non-strict matters
         if (al === ah && bl === bh) {
             switch (op) {
                 case "<":  return new Kleen(al <  bl ? 1 : 0);
@@ -396,7 +401,7 @@ class Ensemble {
             }
         }
 
-        // continuous ranges — < and <= coincide (P(a==b)=0), same for > and >=
+        // continuous ranges < and <= coincide (P(a==b)=0)
         const lt = probLess(al, ah, bl, bh);
         const gt = probLess(bl, bh, al, ah);
         switch (op) {

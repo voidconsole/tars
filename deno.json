@@ -1,6 +1,6 @@
 {
         "tasks": {
-                "dev": "deno run --watch=./main.js,./input.star --allow-read=input.star main.js"
+                "dev": "deno run --watch=./main.js,./input.star --allow-read=input.star,tars.json main.js"
         },
         "imports": {
                 "@std/assert": "jsr:@std/assert@1"

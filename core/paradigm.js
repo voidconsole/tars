@@ -5,6 +5,7 @@
 import punish from './punisher.js'
 import { state } from './registrar.js'
 import * as stoches from '../stochastic/stoches.js'
+import { RNG, resolveStochasticProperties } from '../stochastic/core.js'
 
 // nouns
 class String {
@@ -89,24 +90,26 @@ class Quaternion { // a quaternion OBJECT; NOT a quaternion handler.
 }
 
 class Fluxon { // TODO: go over whether quaternions should be stochastic 
-constructor(value, tolerance, stoche = null, seed = null) {
-    this.value = value;
-    if (!Number.isFinite(tolerance) || tolerance < 0) {
-        punish("Tolerance must be a non-negative real number","type", state.line,`${value} ~ ${tolerance}`);
-        return;
-    }
-    this.tolerance = tolerance;
-    this.stoche = stoche ?? stoches.uniform;
-    this.seed = seed ?? Math.random();
-}
-	collapse(){ 
-		return this.value + this.stoche([-this.tolerance, this.tolerance], this.seed)
+	constructor(value, tolerance, stoche = null, seed = null) {
+		this.value = value;
+		if (!Number.isFinite(tolerance) || tolerance < 0) {
+			punish("Tolerance must be a non-negative real number", "type", state.line, `${value} ~ ${tolerance}`);
+			return;
+		}
+		this.tolerance = tolerance;
+		this.stochastic = resolveStochasticProperties(stoche, seed, stoches.uniform)
+		this.stoche = this.stochastic.stoche
+		this.seed = this.stochastic.seed
+		this.rng = this.stochastic.rng
 	}
-	decohere(){ // destroy stochasticity and lose superposition
-		this.value += this.stoche([-this.tolerance, this.tolerance], this.seed)
+	collapse() {
+		return this.value + this.stoche([-this.tolerance, this.tolerance], this.rng)
+	}
+	decohere() {
+		this.value += this.stoche([-this.tolerance, this.tolerance], this.rng)
 		this.tolerance = 0
 	}
-	display(){
+	display() {
 		return `${this.value} ~ ${this.tolerance}`
 	}
 }
@@ -338,27 +341,28 @@ class Lattice { // access by ROW, then columns
 }
 
 
-
 class Kleen {
-	constructor(weight, stoche = null, seed = null){
+	constructor(weight, stoche = null, seed = null) {
 		this.weight = weight
-		if (weight < 0 || weight > 1) punish("Kleen's weight must be between 0 and 1", "type", state.line, `Kleen(${weight})`) // should be in resolver
-		this.stoche = stoche ?? stoches.uniform
-		this.seed = seed ?? Math.random()
+		if (weight < 0 || weight > 1) punish("Kleen's weight must be between 0 and 1", "type", state.line, `Kleen(${weight})`)
+		this.stochastic = resolveStochasticProperties(stoche, seed, stoches.uniform)
+		this.stoche = this.stochastic.stoche
+		this.seed = this.stochastic.seed
+		this.rng = this.stochastic.rng
 	}
-	collapse(){ 
-		if(this.weight === 1){
+	collapse() {
+		if (this.weight === 1) {
 			return true
-		}else if(this.weight === 0){
+		} else if (this.weight === 0) {
 			return false
-		}else{ // IMPORTANT: <= and not < therefore closed over [0,p), consider case when p=0, p=1
-			return (this.stoche([0,1], this.seed) < this.weight ? true : false)
-		} 
+		} else { // IMPORTANT: <= and not < therefore closed over [0,p), consider case when p=0, p=1
+			return (this.stoche([0, 1], this.rng) < this.weight ? true : false)
+		}
 	}
-	decohere(){ // destroy uncertainty
-		this.weight = (this.stoche([0,1], this.seed) < this.weight ? 1 : 0)
+	decohere() {  // destroy uncertainty
+		this.weight = (this.stoche([0, 1], this.rng) < this.weight ? 1 : 0)
 	}
-	display(){
+	display() {
 		let face
 		switch (this.weight) {
 			case 1:
@@ -371,16 +375,15 @@ class Kleen {
 				face = 'maybe'
 				break
 			default:
-				if(this.weight < 1 && this.weight > 0){
+				if (this.weight < 1 && this.weight > 0) {
 					face = `maybe(${this.weight})`
-				} else{
+				} else {
 					throw new Error("THIS SHOULD HAVE NEVER HAPPENED:Invalid weight for Kleen value")
 				}
 		}
 		return face
 	}
 }
-
 class Timekeeper { // base unit: Hz
 	constructor(frequency=1, start=0, tick = 1){
 		this.time = start// current, w.r.t time since begin()
@@ -409,5 +412,50 @@ class Timekeeper { // base unit: Hz
 	}
 }
 
+class Spread {
+	constructor(kind, payload = {}, seed = null) {
+		this.kind = kind
+		this.payload = payload
+		this.stochastic = resolveStochasticProperties(null, seed)
+		this.seed = this.stochastic.seed
+		this.rng = this.stochastic.rng
+	}
+	_rng() {
+		return this.rng
+	}
+	collapse() {
+		switch (this.kind) {
+			case "stoche": {
+				const { name, range, params } = this.payload
+				const fn = stoches[name]
+				if (typeof fn !== "function")
+					return punish(`Unknown stoche '${name}'`, "runtime", state.line, `<${name}>`)
+				return fn(range ?? [0, 1], this._rng(), ...(params ?? []))
+			}
+			case "weighted": {
+				const entries = this.payload.entries
+				const total = entries.reduce((s, e) => s + e.weight, 0)
+				if (!(total > 0))
+					return punish("Weighted spread needs positive total weight", "runtime", state.line)
+				let r = this._rng().next() * total
+				for (const e of entries) {
+					if (r < e.weight) return e.value
+					r -= e.weight
+				}
+				return entries[entries.length - 1].value
+			}
+			case "expression": {
+				const v = this.payload.value
+				if (v && typeof v.collapse === "function") return v.collapse()
+				return punish("Spread interior must resolve to Kleen or Fluxon", "type", state.line, this.payload.text ?? "")
+			}
+			default:
+				return punish(`Unknown spread kind '${this.kind}'`, "runtime", state.line)
+		}
+	}
+	display() {
+		return `<spread:${this.kind}>`
+	}
+}
 
-export { String, Quaternion, Fluxon, Lattice, Kleen, Timekeeper };
+export { String, Quaternion, Fluxon, Lattice, Kleen, Timekeeper , Spread};

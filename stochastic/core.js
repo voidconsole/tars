@@ -1,5 +1,6 @@
 import punish from '../core/punisher.js'
 import { state } from '../core/registrar.js'
+import config from '../core/config.js'
 
 const UINT32_RANGE = 0x100000000
 const UINT32_MASK = 0xffffffff
@@ -409,6 +410,44 @@ export function createRNG(seed, algorithm = 'mulberry32', ...parameters) {
 		punish(`Unknown RNG engine: ${algorithm}`, 'runtime', state.line, String(algorithm))
 
 	return new Engine(seed, ...parameters)
+}
+
+export function resolveStochasticProperties(stoche, seed, defaultStoche) {
+	const settings = config.settings?.stochastic_settings ?? {}
+	const resolvedSeed = seed ?? (
+		settings.default_seed === false || settings.default_seed == null
+			? Math.random() * Date.now()
+			: settings.default_seed
+	)
+	const engine = settings.engine ?? 'mulberry32'
+
+	return {
+		stoche: stoche ?? defaultStoche,
+		seed: resolvedSeed,
+		rng: RNG.create(resolvedSeed, engine),
+		explicit: {
+			stoche: stoche != null,
+			seed: seed != null,
+		},
+	}
+}
+
+export function mergeStochasticProperties(A, B) {
+	const left = A.stochastic
+	const right = B.stochastic
+
+	return {
+		stoche: left.explicit.stoche
+			? left.stoche
+			: right.explicit.stoche
+				? right.stoche
+				: left.stoche,
+		seed: left.explicit.seed
+			? left.seed
+			: right.explicit.seed
+				? right.seed
+				: left.seed,
+	}
 }
 
 export { mix32, mix64, hashSeed64 }

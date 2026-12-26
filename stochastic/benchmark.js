@@ -5,7 +5,7 @@ import { createRNG } from './core.js'
 const SEED = 'benchmark'
 const N = 100_000
 
-const engines = ['mulberry32', 'mt19937', 'pcg32', 'xoroshiro128ss', 'oblivion']
+const engines = ['mulberry32', 'mt19937', 'pcg32', 'xoroshiro128**', 'oblivion']
 
 for (const engine of engines) {
 	const count = engine === 'oblivion' ? 10_000 : N
