@@ -12,7 +12,8 @@ version: 2i + 3j + 7k =] Quaternions
 spun : version * (1i + 1j)
 >>> spun
 >>> spun^4
-sensor_readings: 34 ~ 5
+sensor_readings: 50 ~ 1
+sensor_readings^: 2
 is_active: maybe
 tags: ["compiler", "fuzzy-logic", ["sub-tag", 42]]
 =] config: {

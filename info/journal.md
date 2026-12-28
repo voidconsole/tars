@@ -473,7 +473,7 @@ _Thu, Nov 25, 06:04 AM_
 for the booleans, (but it really is not that now, for its true, false and everything in between. i chose the word `kleen` honoring Cole Kleene's work)
 initially i thought of making a 3 value system, with true, false, and maybe(p) with weights p. but soon i figured that was redundant and all i need is a single value that holds the weight, and 1 is just true, 0 is false, and any number p in (0,1) is `maybe(p)` and so 0.5 is just `maybe` and thus those become external shorthands, internally it can just be a number.
 ![image.png](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/12/25/180-1798194039458-j8xf3s.png)
-i worked out the truth tables for this, firstly I just made them for true and false, for AND, OR and NOT. then i extended it for any weight p. NOT was the simplest, `NOT p` gives `1-p`. then for the AND, `0 AND p` would be would be 0, and ` 1 AND p` would be p. then for the `p AND q` i figured it would be p*q, for `0<p,q<1`. it was at this point i realized that my weighted kleen object is homomorphic to the probability function operating on a space [0,1] and therefore codomain [0,1] and therefore the sigma-algebra field corresponding to the weight space, and kolmogorov's axioms would apply. however, we only need it for the algebraic structure.
+i worked out the truth tables for this, firstly I just made them for true and false, for AND, OR and NOT. then i extended it for any weight p. NOT was the simplest, `NOT p` gives `1-p`. then for the AND, `0 AND p` would be would be 0, and ` 1 AND p` would be p. then for the `p AND q` i figured it would be p*q, for `0<p,q<1`. it was at this point i realized that my weighted kleen object is isomorphic to the probability function operating on a space [0,1] and therefore codomain [0,1] and therefore the sigma-algebra field corresponding to the weight space (though that correspondence is homomorphic), and kolmogorov's axioms would apply. however, we only need it for the algebraic structure.
 thus for such a function k:[0,1] -> [0,1], 
 ```
 NOT k(p) = k(1-p)
@@ -571,27 +571,7 @@ goal was to make an error message that was easy to understand, not too robotic a
 another thing was to add help messages at the end in green, which gives suggestions to solveable problems, but i decided to run with that later once the core features were made. 
 i also found the thing broke for multiline code and messages, so i added the code to handle that, along with support for mentioning exact line and underline start position and length, for the problematic token. ![image.png](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017382503-7q1bwh.png)
 
-![2a7d3dd8-5c22-422a-8ea0-38ee648d163c.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017362976-x2rt9t.jpg)
-
-![ed8b038f-e1b5-445e-9c0e-9dda06df10a8.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017364734-4u47o5.jpg)
-
-![4e3beffd-ed35-4aba-b721-845179c354b6.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017366431-v5lfu0.jpg)
-
-![b01b40b1-31e0-44a2-a773-83e018138bb2.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017368418-a6asxt.jpg)
-
-![831bf31c-2323-4f2d-84b9-aaaba620b0f3.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017370352-fikxnd.jpg)
-
-![7a5499ff-a086-4818-ac41-d24c504a05a9.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017372071-qxy8vf.jpg)
-
-![863677d3-d048-461f-a986-1d12e9eae4e3.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017374185-1jr92t.jpg)
-
-![9c165d7a-f709-452b-af09-afe2df1bf425.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017375859-ttkfoe.jpg)
-
-![6ad2ff14-8144-48ed-897f-e4e70e310046.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017377567-okwul6.jpg)
-
-![378edb4f-6829-4c93-b9c6-8fc1f9517e71.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017379209-x4tude.jpg)
-
-![f31c9339-1992-485c-b9bc-0ad207cf7936.jpg](https://cdn.jsdelivr.net/gh/voidconsole/assets/2026/10/26/163-1793017380903-0hr58z.jpg)
+![all](https://github.com/user-attachments/assets/4024aa52-a4b0-4203-b258-061411ee7ca4)
 
 ---
 _Mon, Oct 26, 05:52 PM_
@@ -617,7 +597,7 @@ and then for each of dispatcher, parser, and handler.
 
 ## modelled vectors using quaternions and nested matrices
 aug 25, 2026
-from experience from my fluid engine project (voidconsole/fluid-sim) i realized support for vectors are much needed, cause in it I had built a vector library just for things to work. in tars i could certainly use lattices, but then again it needs to be extremely easy to use. thus, if i can model quaternion operations to behave like vectr operations without losing higher dimensionality, that would allow me to solve this problem.
+from experience from my fluid engine project (voidconsole/fluere) i realized support for vectors are much needed, cause in it I had built a vector library just for things to work. in tars i could certainly use lattices, but then again it needs to be extremely easy to use. thus, if i can model quaternion operations to behave like vectr operations without losing higher dimensionality, that would allow me to solve this problem.
 
 also for the problem of representing nested lattices, i think i found a way.
 
@@ -625,6 +605,7 @@ so A : ||a1, b1; c1, d1|, |a2, b2; c2, d2|; |a3, b3; c3, d3|, |a4, b4; c4, d4|| 
 https://cdn.hackclub.com/01a053d4-d16b-7506-857c-74c724998e01/image.png
 
 or equivalently A : | X, Y; Z, W| where X,Y,Z,W are the corresponding lattices defined in the same scope
+
 
 ---
 ## patched bugs and missing edge cases in dispatcher in the latest commit
@@ -662,6 +643,43 @@ Several timelines can exist as "branches".
 to put it down more rigorously, a timekeeper can be instantiated with a certain frequency, in Hertz. If i create #reset(30Hz) it creates a clock that is triggered thirty times a second. 1/10 Hz thus makes a clock that is run every 10 seconds. here, the measurements are made relative to the main timeline, which is a clock ticking every second, passing through time at 1 second per second. so a parallel timekeeper running at 2Hz is a timeline equivalent to the main timeline that is sped up twice.
 
 ---
+
+# language overview, source layout, dispatcher and parser hardening
+
+`a530a0c`: replaced the short readme with a full language overview. explained deterministic values, fluxions (`value ~ tolerance`), collapse/sampling, approximate comparison, pipelines, lattices, matrix/dataset examples, time, mathematics, ai-related concepts, i/o, and file operations. `23dc243`: reorganized the implementation into clearer areas: runtime modules moved into `core/`, stochastic experiments into `stochastic/`, archived parsers into `legacy/`, project notes into `info/`. the readme also gained the high-level project framing and a more complete description of the proposed architecture. `dc45160`: cleaned up and tightened dispatcher checks. parsed colon assignments into left/right sides, rejected empty sides, checked that array/object values had the expected opening and closing delimiters, made branch ordering more deliberate. lattice assignments were recognized, while some cases remained marked as future work. 
+`e4b58bc`: improved parser diagnostics for unmatched literals and debugging. the scanner tracked delimiter nesting with a stack, reported mismatched closing delimiters, and at end-of-input distinguished an unclosed string from an unmatched opening brace/bracket/parenthesis or lattice delimiter. it also used lookahead that skips comments when deciding whether a block continues into an `else` branch. the intended basic assignment and uncertainty notation is represented in the readme like this: 
+temperature: 30 ~ 5
+sample: <temperature>
+
+if temperature ~= 30 {
+    >>> "Near expected value"
+}
+
+in the design, `~` attaches uncertainty, `~=` compares approximately, and `<...>` collapses a possible value to an observation. these are central language concepts in the docs; the parser/dispatcher did not yet implement their full evaluation semantics.  what i was doing with the parser diagnostics was trying to think like someone who's debugging my own code six months from now, when i've forgotten how the scanner works and all i see is "unmatched syntax detected." which is useless. "unclosed string literal, expected a matching `\`" is a starting point. it's amazing how much less time a debug session takes when the error tells you what's actually wrong instead of just that something is. 
+
+---
+
+# randomness and statistical experiments
+may 27, 2026
+
+`5764b85`: added `randomAlgorithms.js`, `randomGenerator.js`, and theory notes.
+
+the main experiment built a deterministic hash-like transformation, generated a sequence from incrementing seeds, converted outputs to bit strings, and examined the proportion of zeroes/ones over 10,000 samples. calculated summary statistics such as median, mean, mode, mean deviation from 50%, minimum, maximum, and range. 
+```
+let index = 0;
+function* oblivion() {
+  while (true) yield obfuscate(index++);
+}
+
+const generator = oblivion();
+for (let i = 0; i < 10_000; i++) {
+  const { zeroCount, oneCount } = onePercent(generator.next().value);
+  percentArray.push(zeroCount / (zeroCount + oneCount) * 100);
+}
+```
+this was exploratory distribution testing, not a validated or cryptographically secure random-number generator. the separate `randomGenerator.js` contained unfinished rng/benchmark/statistics sketches.  `310771c`: cleaned up the research layout: `parserNew.js` and `parserOld.js` moved into `legacy/`, theory notes moved under `info/`. some temporary research documents were removed from the repository root.  this was the "oblivion" generator that got roasted by chatgpt when i first showed it around. it went from "generating NaNs infinitely" to "printing the encoding for hello" before i got the bit mixing right. but i was convinced it was onto something: there's a kind of chaos in there that you don't get from a textbook rng, and i wanted to see if it could actually produce reasonable statistics. the experiment was: generate 10,000 samples, look at the proportion of zeroes/ones, see if it's centered around 50%. it was. that's all i was really asking from it.
+
+---
 ## implementing config files
 may 26, 2026
 I spent a few hours sketching, whiteboarding and trying to find out the optimal tars.config file. I went down a rabbit hole (again, though a short one this time), analysing what would be the most effective configuration file and what settings tars should allow to be configured. I also went over I how I could implement it.
@@ -694,7 +712,8 @@ or scattered bits to analyse scores:
 It is still the same chaotic hell as it was before though.
 but i fixed it by proper bit mixing and now it can be used as a proper random algorithm without worrying about attarctors.
 
-```// 1. Recursive hashing
+```
+// 1. Recursive hashing
 // 2. Character extraction of an hash
 function hash(seed) {
 	seed = seed.toString()
@@ -805,7 +824,8 @@ console.log("Mode: ", mode(percentArray))
 console.log("Mean deviation from 50%: ", mean(percentArray.map(p => Math.abs(p - 50))))
 console.log("Lowest: ", Math.min(...percentArray))
 console.log("Highest: ", Math.max(...percentArray))
-console.log("Range: ", Math.max(...percentArray) - Math.min(...percentArray)) ```
+console.log("Range: ", Math.max(...percentArray) - Math.min(...percentArray)) 
+```
 
 ---
 ## exlored usecases and examples
@@ -837,9 +857,11 @@ stretching and squeezing of time branches and follow temporal physics
 ## trying to uncurse the cursed generator
 may 19, 2026
 Classic Javascript errors, the weirdest of the NaN popping up. I probably should not have made my generator THIS chaotic, but whatever. Either way, I spent too much time trying to fix the bugs, and I got it from generating NaNs infinitely to saying
-```Î
+```
+Î
 Þß""¾ñ
-*++Bâ```
+*++Bâ
+```
 
 which is the encoding for the word hello
 I will return. And I will make this chaos usable.
@@ -916,4 +938,234 @@ And this would be considered as a table with a header:![alt text](https://cdn.ha
 
 One can create a timer using #, and introduce a seed parameter using @. A timer is a nodal point in the language's runtime, where it branches off to different timeline, which can be stretched or squeezed.![image](https://cdn.hackclub.com/019e69c4-ef76-7316-b66e-bd30f0e1dfbd/image.png)
 
-A seed is a string which can be used to input the flux engines, and thus all stochastic values generated with the same seed will be the same. All flux engines are assigned a random seed on runtime.
+A seed is a string which can be used to input the flux engines, and thus all stochastic values generated with the same seed will be the same. All flux engines are assigned a random seed on runtime. 
+
+# tars is official
+may 2026 
+
+Named it tars. Temporal, analytical, stochastic. For the r, i thought it was perfect to describe the problem the language was addressing. that reality is a perfect idealized system. therefore the r reminds us that reality does not fit into 4 letters, as one would expect from an acronym.
+
+the design principles:
+- Uncertainty is not an edge case. It's the default.
+- time is not an edge case. It's the default.
+- Intelligence is not an edge case. It's the default.
+
+the target: a language that could describe systems. Any system. Including machine learning; when the ML toolset comes, you'll be able to write a transformer in the same language you write a rocket.
+
+Every system. One language. that was the point.
+
+then, on May 12, 2026, I redefined the syntax and semantics to accuracy, and the real journal begins.
+
+It was also the robot from interstellar, which was often more human than machine. It served as a tool to help humans in the harshest of environments and help them in understanding and naviagting the universe. Pretty apt for the language. 
+
+tars was originally an anagram of star, and i decided i'd keep the filename as .star, because then i can just call the source files as "starfiles".
+"Hey, can send over the starfiles for your controller?" 
+"there's this bug in my starfile..."
+perfect.
+
+
+---
+
+# formalize the language, validate brackets, improve maintainability
+may 3-9, 2026
+
+`9f4d20b`: major feature and documentation reorganization. moved design material under `info/`, added a substantial `info/mission.md` and progress notes, and changed the assignment syntax from `=` to `:` in the parser/dispatcher.
+
+the `=` to `:` change was the big one, and i'm glad i did it. the more i thought about it the more it bothered me that assignment and comparison shared the same symbol: in every other language you have to remember "is this an assignment or a comparison" and your eye does a double-take on every line. with `:` it's unambiguous at a glance. the comment markers also changed to `=]` for a line comment and `=| ... |=` for a multiline comment. the `=]` reads like a little wink in the code, and i've grown fond of it. the change affected both grammar notes and the scanner, so this was a language-level syntax transition rather than only a documentation edit.
+
+`f8d5b0c`: moved `specs.md` into `info/`, continuing the documentation organization.
+
+`728f589`: added `bracketSolver.js`, using a stack to validate properly nested `()`, `{}`, and `[]`. the parser was adapted to detect mismatched delimiters and report syntax problems. before this, if you had an unmatched brace the parser would just silently break in weird ways later, which was a nightmare to debug. now it tells you exactly which opening bracket didn't close.
+
+`684c510`: performed a large formatting and cleanup pass across 22 files, while also addressing mismatched brackets and updating syntax/docs. it changed substantial parser/dispatcher and documentation content, so the commit was broader than whitespace reformatting alone.
+
+`463e9ab`: focused on readability and modest performance improvements. it retained earlier parser experiments as `parserNew.js` and `parserOld.js`, improved the main scanner's delimiter tracking, and updated the changelog to mention string escapes and default bracket checking. the standalone bracket solver was removed as the parser absorbed validation logic: having two places that both check brackets was redundant and confusing; the archived parser versions were later moved under `legacy/` so they'd stop getting in the way.
+
+---
+
+# what if the language just had this
+april 2026
+
+started sketching on the whiteboard. what if:
+
+- uncertainty was a type, not a library?
+- time was a type, not a timer?
+- math was native, not a package?
+
+what if i could write a random variable the way i write an integer?
+
+what if i could describe any system: a fluid, a messenger, a hot plate, a rocket, a neural network: in one language, without fighting the language's type system or switching to matlab?
+
+a neural network is a system. a fluid is a system. a rocket is a system. i wanted a language that could describe all of them.
+
+not compress or adjust to the limitations of different languages. describe reality the way it actually is.
+
+---
+
+# dispatcher overhaul and diagnostic experiments
+march 11, 2026
+
+`33197fd`: substantially revised the dispatcher and parser.
+
+the dispatcher added more explicit paths for standard input/output, assignments, control-flow prefixes, and seed markers; the assignment handler stored values in its map. the parser began passing line information to the dispatcher.
+
+`invigilator.js` and `punisher.js` were introduced as initial designs for validation and formatted errors, while `changelog.md` recorded the changes.
+
+the invigilator is the validator: it runs the full regex for each leaf type once the cheap shape check has passed. the punisher is the error formatter: a bordered box with the offending line, an underline under the exact token, and a plain-language explanation. i spent way too long on the colors for the punisher. but if you're going to look at errors for the rest of your life, they may as well not hurt your eyes.
+
+the syntax draft also broadened: quaternion values, temporal/timer notation using `#`, flux-related expressions, and richer i/o examples appeared. the implementation of the invigilator remained a stub, and error handling was partly experimental; the main significance was establishing the intended separation between scanning, dispatch, handling, and diagnostics: four separate jobs, four separate files. if i hadn't separated them early i know i'd still be trying to untangle them six months later.
+
+---
+
+# the rocket, and the fragmentation
+early 2026
+
+the ascent-descent rocket. this was the one that broke me.
+
+sensor readings with noise. so i wrote a gaussian generator. control loop with timing. so i wrote a timer. pid with derivatives. so i wrote finite differences. vectors, matrices, quaternions. so i wrote them all again.
+
+python for the analysis. c++ for the firmware. matlab for the simulation. and a whiteboard covered in notes about how none of them talked to each other.
+
+i was writing the same code in different languages. every time i switched projects, i switched languages. python, c, c++, dart, javascript, html, css, matlab, julia. every language had one piece. none had all pieces. and it was annoying switching between languages and having to keep in conscious memory that this is this particular language and then translate my reasoning into the syntax of that language.
+
+i was fragmented in code. i stopped working on the control system and thought it was wise to build a tool that addresses my problems and then use it to make a better system, easier. i'm not sure if that was the wisest decision in the short term, but i'm fairly sure it's the right one in the long term. i haven't finished the rocket, but the language i'm building now would have made it take a week instead of four months.
+
+---
+
+# dispatcher architecture, seeds, and syntax rules
+january 1, 2026
+
+`e8ee4a5`: introduced `dispatcher.js`, moving command classification out of the parser. the parser became a scanner that gathered a complete buffer and passed it, plus metadata, to the dispatcher.
+
+a larger `input.star` became the main language test/demo file. `benchmark.js` was added as an experimental timing helper. the scanner learned to look ahead after closing delimiters so function bodies and `else` chains would not be flushed as unrelated commands: this was a subtle bug where a closing `}` followed by `else` on the next line would be treated as two separate statements instead of one if-else chain, and it took me a while to trace it. `.star` became the sample extension.
+
+`2421f61`: added basic assignment calls into the handler for scalar, array, and object-shaped values and revised function documentation around `<-` returns and optional parentheses. i chose `<-` for return because `->` was already going to be used for pipelines, and a filled arrow pointing in feels more like "give this back" than an empty one.
+
+`3783b83`: introduced `@` as a seed marker in the syntax notes and continued changing the probabilistic/boolean notation. it also documented `AND` and `OR`. the `@` is for setting a seed for anything stochastic: `30 ~ 5 @ "run-01"` means this fluxon's random sequence will always be the same. it's the same mental model as pinning a random seed in numpy, except it's part of the type itself so you don't have to pass it around.
+
+`640782c`: made the function syntax more explicit: functions are assigned to names, and the final expression can be returned implicitly or with `<-`. it also clarified parenthesis rules and the standard input/output examples.
+
+`b653f3c`: added a linguist mapping so `*.star` files are identified as tars on github. small thing, but it's nice to open the repo and see the starfiles rendered as code instead of plain text.
+
+the handler began storing simple assignments in a javascript `Map`, and input could be prompted for. these were early runtime hooks; they did not yet amount to full variable evaluation or function execution, but they gave me a place to hang everything else off.
+
+---
+
+# scanner, buffering, blocks, lattices, and i/o
+december 18-21, 2025
+
+`1f27add`: first substantial parser implementation. replaced the placeholder with a character scanner that normalized line endings, tracked nested braces/brackets/parentheses, noticed strings and comments, and buffered source until a complete command could be classified.
+
+`detector.js` supplied syntax patterns and `bufferer.js` tried to categorize the resulting command. the scanner initially treated angle brackets as a lattice delimiter: this turned out to be wrong, because angle brackets are used for spreads and comparisons, not lattices. it took me a day to realize that.
+
+`20acdbf`: improved command buffering for control-flow blocks and nested structures. changed the lattice delimiter to paired vertical bars and added a `subBuffer` path for comments. the bufferer began distinguishing `for`, `if`, `while`, `else`, function-like declarations, objects/blocks, lattices, arrays, and basic assignments. the sample program was rewritten around conditionals, loops, comments, and lattice-like data. this was still primarily recognition and logging, not execution of those constructs: i just wanted to see if the scanner could hold the shape of real code in its head without choking.
+
+`cee30e2`: added a `handler.js` with standard-input/output helpers and taught the bufferer to recognize i/o commands. the i/o spelling was still evolving (`>>>` for output; the input marker changed over later commits: `<<<` eventually, after trying a few other combinations). the parser also distinguished a top-level assignment delimiter from `=` characters inside nested structures. this is surprisingly subtle: `a: b = c` is an assignment where the RHS is a comparison, and `a = b: c` is a syntax error but it's easy to misparse it as an assignment.
+
+`44d54da`: clarified the language documentation by grouping matrix, sheet, and csv examples under the broader lattice concept. this was because a lattice is really just a 2D grid of values, and all of those things: matrices, spreadsheets, csv imports, tensors: are lattices with different labels.
+
+---
+
+# regex experiments for literals
+december 2, 2025
+
+thought first i would need to first define the matchers, so that i can scan for a particular pattern.
+so i picked up regex on the way, and defined my language patterns.
+
+`b602d2f` and `3c18728`: moved literal-recognition experiments into `hyposyn.js` and refined a numeric-assignment pattern for integers and decimals.
+
+complex-number matching was explicitly left as future work. i could see the shape of the regex was going to become a mess if i tried to also match `a + bi + cj + dk` quaternion expressions inside a single pattern: the lookahead and grouping would have made it a nightmare to debug. so i noted it as a TODO and moved on. these commits were prototypes of the grammar, not a complete tokenizer.
+
+---
+
+# first framework and syntax classifier
+november 24, 2025
+
+`7c2b5ed`: added the first `lexer.js` and `parser.js` placeholders, a `tars.json` configuration sketch, and more deno setup.
+
+the detector work was still at the level of regular-expression ideas for recognizing assignments and constructs such as strings, numbers, arrays, objects, functions, conditionals, loops, and calls.
+
+the large `syntax.md` expansion described the intended language in much more detail than the code could yet execute.
+
+the framework at this stage was exploratory: the "lexer" printed input lines, and the parser was largely a design placeholder. still, the repository now had a recognizable split between source input, runtime entry point, syntax detection, and language configuration. even if each of those was empty, having the split meant i could start filling them in one at a time without having to refactor.
+
+---
+
+# warming up
+
+having no idea how i could even possibly create a language: nor did i want to learn how until i've tried it myself: i just started with what a language actually is. in essence, it's just something that reads a textfile, splits it by lines, looks for certain keywords, and processes them.
+
+with that logic in mind, to get my hands dirty, i quickly made a parser that takes in a csv file, and turns it into a beautiful website, the data enclosed in html `<table>` elements. it took me about 2 days, but i made it. i read the lines, extracted the contents, split them by their delimiters, and embedded them into an html file with css. it worked for every csv file.
+
+i also learnt how to make a vscode extension, which basically just lets me run this js file to parse any file. and the best thing about file extensions is that it can be anything, and it really was only made to make it easier for the operating system to know which app to open a file with. so i could basically write the same csv data (say `table.csv`) and have it named `table.mp3` or `table.jabberwocky` or `table.plutonium239` and the parser would parse it all the same.
+
+so i figured this was all i had to do at a much bigger far more complex scale, while considering speed and efficiency. so i just jumped right into it. writing the problem down is problem half solved, and i realized it would be stupid to just build the parser without defining the syntax and semantics. so i set forth defining all the things that i would need in the language, and aggressively cutting them down to have a v1 i could work on.
+
+# devoid, and the analytic need
+november 2025
+
+started devoid. a messenger where i know what every machine between two people sees. needed crypto (from primitives, not my own), needed a server, needed an app.
+
+but devoid needed more. it needed analytics. what was the server actually seeing? it needed stochastic testing. it needed to model uncertainty; the same way fluere did for its particles.
+
+i'm building another vector library. i'm writing another random number generator.
+
+every project needed the same things. and i was building them, one language at a time. by this point i'd built vector libraries for fluere, for devoid, for the rocket. i'd written random number generators for fluere, for devoid, for the rocket. i'd written timers, i'd written statistics helpers, i'd written the same handful of utilities with slightly different names in slightly different languages.
+
+this is the exact moment i started to think "what if i just... didn't have to do this anymore?" it took me a few more months and another project to actually decide to do something about it, but the seed was planted here.
+
+---
+
+# move from notes toward a runnable skeleton
+october 15, 2025
+
+`d27bc54`: added a deno development task, a basic `main.js` that read a sample file, and a minimal test scaffold.
+
+the sample got renamed from `sampleCode.md` to `input.tars`. the original name was just what i happened to have open, and i realized the sample file was going to be the thing i kept staring at, so it deserved a name that suggested "this is the language." `input.tars` felt right.
+
+the syntax document expanded from a few headings into examples for variables, arrays, objects, matrices/lattices, flux-like values, functions, and operators.
+
+the practical next step was to make the language feel testable: read source text, have an entry point, and establish where tests would live. at this point, `main.js` mostly read and printed the sample rather than interpreting it, but even that was enough to see the shape of the thing.
+
+---
+
+# first syntax notes
+june 18, 2025
+
+`0bfbade`: updated `syntax.md` with early notes on comments, nested structures (`>` and `>>`), and functions.
+
+these were sketches rather than a formal grammar, but they mark the beginning of the real thing. i didn't have a clear sense yet of what a language should look like from the inside: only from the outside, from the user's perspective. the notes were mostly "here's something that would be nice to write" without much thought for "here's how you'd parse this."
+
+---
+
+
+
+# backstory
+
+---
+
+## the first 2d collision
+may 2025
+
+first 2d collision, after three weeks of failing. relative velocity, normal, projection, subtract from one, add to the other.
+
+the whole engine is coming together. vector math, particle motion, collisions.
+
+but i'm starting to notice something. i've been writing the same vector operations in every project. vector add, vector subtract, dot product, cross product. every project.
+
+fluere needs vectors. the rocket needs vectors. devoid needs vectors (for the crypto math, for the geometry of the handshake). every project needs vectors and every project gets its own implementation. and every one of them has slightly different method names because i wasn't paying attention to consistency. this is the moment it really started to bother me.
+
+---
+
+# the leaf, and the first vector library
+january 2025
+
+january 2025. a leaf came off a twig in a cold breeze. it swayed, twisted into a spin, came down in a slow spiral. i'd been reading about fluid mechanics, so i thought about the air carrying it. the air doesn't know navier-stokes. it's molecules hitting molecules. somehow that makes a leaf dance.
+
+so i wanted to build it. not use a fluid library, not copy a formula. make atoms, make them collide, and see if anything even close to a fluid shows up.
+
+first thing: i needed vectors. built a `Vector` class. second thing: i needed particles. built a `Particle` class. third thing: i needed to render them, and i didn't want a canvas library doing it for me, so i built a `<div>`-based renderer.
+
+that was fine. that was learning.
+
+i didn't know yet that i would build six more vector libraries. but i should have, because i was already doing the thing that would eventually break me: writing the same `Vector` class with the same `add` and `sub` methods in every project i started, never thinking about whether there was a better way.
